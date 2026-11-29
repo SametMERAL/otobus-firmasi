@@ -266,6 +266,8 @@ export const MANAGER = {
   kargo: { title: 'Kargo müdürü', salary: 20_000 },
   banka: { title: 'Genel müdür', salary: 60_000 },
   kulup: { title: 'Sportif direktör', salary: 40_000 },
+  taksi: { title: 'Taksi filo şefi', salary: 25_000 },
+  okul: { title: 'Eğitim koordinatörü', salary: 30_000 },
 } as const;
 export type SectorId = keyof typeof MANAGER;
 
@@ -387,8 +389,6 @@ export const STOCKS = [
 ];
 
 export const FUTURE_SECTORS = [
-  { title: 'Taksi filosu', cost: 40_000_000, text: 'Sarı taksi plakası al, ilçelere taksi durağı kur.' },
-  { title: 'Özel okul', cost: 90_000_000, text: 'Servislerini kendi okulun için çalıştır.' },
   { title: 'Otomobil fabrikası', cost: 1_500_000_000, text: 'Kendi otobüsünü kendin üret, filoya maliyetine al.' },
   { title: 'Üniversite', cost: 2_000_000_000, text: 'Kampüs aç, öğrenci ringleri senin hatların olsun.' },
   { title: 'Liman ve deniz ihracatı', cost: 8_000_000_000, text: 'Konteyner gemisi, Ro-Ro ve ihracat hatları.' },
@@ -503,3 +503,22 @@ export const COUNTRY: Record<string, Country> = Object.fromEntries(COUNTRIES.map
 export const FOREIGN_CITY: Record<string, ForeignCity & { country: string }> = Object.fromEntries(
   COUNTRIES.flatMap((c) => c.cities.map((x) => [x.id, { ...x, country: c.id }])),
 );
+
+// ---------- taksi ve okul ----------
+
+export const TAXI_SETUP = 25_000_000;
+/** ilçe sınıfına göre durak + 3 plaka bedeli */
+export const TAXI_STAND = [3_000_000, 5_000_000, 8_000_000, 12_000_000];
+export const TAXI_CAR = 900_000;
+export const TAXI_MAX = 12;
+
+export const SCHOOL_SETUP = 60_000_000;
+/** ilçe sınıfına göre kampüs bedeli ve yıllık ücret (öğrenci başı) */
+export const SCHOOL_COST = [20_000_000, 30_000_000, 45_000_000, 65_000_000];
+export const SCHOOL_FEE = [90_000, 150_000, 260_000, 450_000];
+export const SCHOOL_UPGRADES = [
+  { id: 'lab', name: 'Fen laboratuvarı', cost: 5_000_000, success: 5 },
+  { id: 'spor', name: 'Spor salonu', cost: 8_000_000, success: 3 },
+  { id: 'kutup', name: 'Kütüphane', cost: 4_000_000, success: 3 },
+  { id: 'robot', name: 'Robotik atölyesi', cost: 12_000_000, success: 6 },
+];

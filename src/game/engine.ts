@@ -22,16 +22,24 @@ import {
   MODEL,
   OPPONENTS,
   RIVAL_NAMES,
+  SCHOOL_COST,
+  SCHOOL_FEE,
+  SCHOOL_SETUP,
+  SCHOOL_UPGRADES,
   SectorId,
   STATION_COST,
   STATION_UPGRADES,
   STOCKS,
   Tier,
+  TAXI_CAR,
+  TAXI_MAX,
+  TAXI_SETUP,
+  TAXI_STAND,
   TIERS,
   TRANSFERS,
 } from './data';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** 1x hızda gerçek saniye başına oyun saati (1 oyun günü = 60 sn) */
 export const HOURS_PER_SEC = 24 / 60;
 export const DIESEL_PRICE = 52;
@@ -169,6 +177,20 @@ export interface Club {
   season: number;
 }
 
+export interface TaxiStand {
+  district: string;
+  cars: number;
+}
+
+export interface School {
+  id: string;
+  district: string;
+  cap: number;
+  students: number;
+  success: number;
+  upgrades: string[];
+}
+
 export interface GameState {
   version: number;
   firm: string;
@@ -212,6 +234,8 @@ export interface GameState {
   stations: Station[];
   bank: { open: boolean; branches: string[]; taksit: boolean };
   club: Club | null;
+  taxi: { open: boolean; stands: TaxiStand[] };
+  edu: { open: boolean; schools: School[] };
   managers: Partial<Record<SectorId, string>>;
   sectorDay: Record<string, number>;
   sectorPrev: Record<string, number>;
@@ -574,6 +598,8 @@ export function firmValue(s: GameState) {
   if (s.kargo) v += KARGO_SETUP * 0.5 + s.kargoBranches.length * KARGO_BRANCH * 0.6;
   if (s.bank.open) v += BANK_LICENSE * 0.7 + s.bank.branches.length * BANK_BRANCH * 0.8;
   if (s.club) v += CLUB_COST * (0.6 + s.club.tier * 0.4);
+  for (const st of s.taxi.stands) v += st.cars * TAXI_CAR * 0.8;
+  for (const sc of s.edu.schools) v += SCHOOL_COST[DISTRICT[sc.district].tier] * 0.8;
   return Math.round(v);
 }
 
@@ -630,6 +656,8 @@ export function newGame(firm: string, color: string, logo: LogoId, startDistrict
     stations: [],
     bank: { open: false, branches: [], taksit: false },
     club: null,
+    taxi: { open: false, stands: [] },
+    edu: { open: false, schools: [] },
     managers: {},
     sectorDay: {},
     sectorPrev: {},
@@ -1362,7 +1390,14 @@ export function toggleTaksit(s: GameState): ActionResult {
 }
 
 export function hireManager(s: GameState, key: SectorId): ActionResult {
-  const open = key === 'istasyon' ? s.stations.length > 0 : key === 'kargo' ? s.kargo : key === 'banka' ? s.bank.open : !!s.club;
+  const open = {
+    istasyon: s.stations.length > 0,
+    kargo: s.kargo,
+    banka: s.bank.open,
+    kulup: !!s.club,
+    taksi: s.taxi.open,
+    okul: s.edu.open,
+  }[key];
   if (!open) return fail('Önce bu sektöre gir.');
   if (s.managers[key]) return fail('Zaten bir müdürün var.');
   const name = pick(MANAGER_NAMES);
@@ -1487,6 +1522,118 @@ function playMatch(s: GameState, c: Club) {
   }
 }
 
+// ---------- taksi ----------
+
+export function taxiCarDaily(s: GameState, district: string) {
+  const d = DISTRICT[district];
+  return Math.round(((14_000 + (d.pop / 1000) * 14_000) * TIERS[d.tier].fare - 3_500) * mgr(s, 'taksi'));
+}
+
+export function openTaxi(s: GameState): ActionResult {
+  if (s.taxi.open) return fail('Taksi şirketin zaten var.');
+  if (s.money < TAXI_SETUP) return fail('Kasada yeterli para yok.');
+  spend(s, TAXI_SETUP);
+  s.taxi.open = true;
+  fx(s, 'horn');
+  pushLog(s, `${s.firm} Taksi kuruldu. Terminalin olan ilçelere durak aç, sarı plakaları al.`, 'good');
+  return OK;
+}
+
+export function openTaxiStand(s: GameState, district: string): ActionResult {
+  if (!s.taxi.open) return fail('Önce taksi şirketini kur.');
+  if (!DISTRICT[district] || !s.offices.includes(district)) return fail('Durak, terminalin olan ilçelere açılır.');
+  if (s.taxi.stands.some((x) => x.district === district)) return fail('Bu ilçede durağın var.');
+  const cost = TAXI_STAND[DISTRICT[district].tier];
+  if (s.money < cost) return fail('Kasada yeterli para yok.');
+  spend(s, cost);
+  s.taxi.stands.push({ district, cars: 3 });
+  fx(s, 'horn');
+  pushLog(s, `${DISTRICT[district].name} taksi durağı açıldı, 3 sarı taksi yolda.`, 'good');
+  return OK;
+}
+
+export function addTaxi(s: GameState, district: string): ActionResult {
+  const st = s.taxi.stands.find((x) => x.district === district);
+  if (!st) return fail('Durak bulunamadı.');
+  if (st.cars >= TAXI_MAX) return fail(`Bir durakta en fazla ${TAXI_MAX} taksi olur.`);
+  if (s.money < TAXI_CAR) return fail('Kasada yeterli para yok.');
+  spend(s, TAXI_CAR);
+  st.cars += 1;
+  fx(s, 'horn');
+  return OK;
+}
+
+// ---------- özel okul ----------
+
+export function schoolDaily(s: GameState, sc: School) {
+  const fee = SCHOOL_FEE[DISTRICT[sc.district].tier];
+  return Math.round(((sc.students * fee * 0.5) / 120) * mgr(s, "okul"));
+}
+
+export function openEdu(s: GameState): ActionResult {
+  if (s.edu.open) return fail('Eğitim şirketin zaten var.');
+  if (s.money < SCHOOL_SETUP) return fail('Kasada yeterli para yok.');
+  spend(s, SCHOOL_SETUP);
+  s.edu.open = true;
+  fx(s, 'cash');
+  pushLog(s, `${s.firm} Koleji kuruldu. İlçelere kampüs aç; okul servislerini kendi otobüslerin taşır.`, 'good');
+  return OK;
+}
+
+export function openSchool(s: GameState, district: string): ActionResult {
+  if (!s.edu.open) return fail('Önce eğitim şirketini kur.');
+  if (!DISTRICT[district] || !s.offices.includes(district)) return fail('Kampüs, terminalin olan ilçelere açılır.');
+  if (s.edu.schools.some((x) => x.district === district)) return fail('Bu ilçede kampüsün var.');
+  const cost = SCHOOL_COST[DISTRICT[district].tier];
+  if (s.money < cost) return fail('Kasada yeterli para yok.');
+  spend(s, cost);
+  s.edu.schools.push({ id: uid(s, 'sc'), district, cap: 600, students: 60, success: 70, upgrades: [] });
+  fx(s, 'bell');
+  pushLog(s, `${DISTRICT[district].name} kampüsü açıldı. Kayıtlar başladı!`, 'good');
+  return OK;
+}
+
+export function upgradeSchool(s: GameState, id: string, up: string): ActionResult {
+  const sc = s.edu.schools.find((x) => x.id === id);
+  const u = SCHOOL_UPGRADES.find((x) => x.id === up);
+  if (!sc || !u) return fail('Bulunamadı.');
+  if (sc.upgrades.includes(up)) return fail('Bu yatırım zaten yapıldı.');
+  if (s.money < u.cost) return fail('Kasada yeterli para yok.');
+  spend(s, u.cost);
+  sc.upgrades.push(up);
+  sc.success = Math.min(99, sc.success + u.success);
+  fx(s, 'bell');
+  return OK;
+}
+
+export function schoolGrowCost(sc: School) {
+  return 10_000_000 + sc.cap * 15_000;
+}
+
+export function growSchool(s: GameState, id: string): ActionResult {
+  const sc = s.edu.schools.find((x) => x.id === id);
+  if (!sc) return fail('Bulunamadı.');
+  if (sc.cap >= 4_000) return fail('Kampüs en fazla 4.000 öğrenci alır.');
+  const cost = schoolGrowCost(sc);
+  if (s.money < cost) return fail('Kasada yeterli para yok.');
+  spend(s, cost);
+  sc.cap += 500;
+  fx(s, 'cash');
+  return OK;
+}
+
+function eduDay(s: GameState) {
+  for (const sc of s.edu.schools) {
+    // başarı ve ilçe kalabalığı kaydı belirler
+    const pull = (sc.success - 55) / 400 + (DISTRICT[sc.district].pop / 1000) * 0.01;
+    sc.students = Math.min(sc.cap, Math.max(20, Math.round(sc.students + sc.cap * Math.max(-0.01, pull))));
+    sc.success = Math.max(40, Math.min(99, sc.success + (Math.random() - 0.5) * 0.8));
+    sectorIncome(s, 'okul', schoolDaily(s, sc));
+    // okul servisi: kendi şehir otobüslerin taşır
+    if (s.buses.some((b) => b.country === 'tr' && MODEL[b.model].cat === 'sehir' && b.delivered)) sectorIncome(s, 'kiralama', Math.round(sc.students * 25));
+  }
+}
+
 // ---------- reklam ve hız ----------
 
 export function lastNet(s: GameState) {
@@ -1534,6 +1681,8 @@ export const GOALS: Goal[] = [
   { id: 'abroad', title: 'Yurt dışında ofis aç', reward: 5_000_000, jeton: 15, done: (s) => s.countries.length > 0 },
   { id: 'gurbet', title: 'İlk gurbetçi hattını aç', reward: 5_000_000, done: (s) => s.routes.some((r) => r.intl) },
   { id: 'station', title: 'Akaryakıt istasyonu aç', reward: 2_000_000, done: (s) => s.stations.length > 0 },
+  { id: 'taxi', title: 'İlk taksi durağını aç', reward: 3_000_000, done: (s) => s.taxi.stands.length > 0 },
+  { id: 'school', title: 'İlk kampüsünü aç', reward: 8_000_000, jeton: 10, done: (s) => s.edu.schools.length > 0 },
   { id: 'fleet15', title: 'Filonu 15 otobüse çıkar', reward: 5_000_000, jeton: 10, done: (s) => s.buses.length >= 15 },
   { id: 'kargo', title: 'Kargo şirketini kur', reward: 4_000_000, done: (s) => s.kargo },
   { id: 'club', title: 'Futbol kulübü satın al', reward: 15_000_000, done: (s) => !!s.club },
@@ -1688,6 +1837,8 @@ function endOfDay(s: GameState, sum?: TickSummary) {
   if (s.kargo) for (const c of s.kargoBranches) sectorIncome(s, 'kargo', kargoBranchDaily(s, c));
   if (s.bank.open) for (const c of s.bank.branches) sectorIncome(s, 'banka', bankBranchDaily(s, c));
   for (const r of s.routes) if (r.tesis) addMoney(s, r.rivals.length * 4 * 32 * 45, r);
+  for (const st of s.taxi.stands) sectorIncome(s, 'taksi', st.cars * taxiCarDaily(s, st.district));
+  eduDay(s);
   for (const k of Object.keys(s.managers) as SectorId[]) sectorIncome(s, k, -MANAGER[k].salary);
   if (s.club) {
     sectorIncome(s, 'kulup', -clubDailyCost(s.club));
@@ -1784,6 +1935,11 @@ export function deserialize(raw: string | null): GameState | null {
         r.intl = false;
       }
       s.version = 4;
+    }
+    if (s.version === 4) {
+      s.taxi = { open: false, stands: [] };
+      s.edu = { open: false, schools: [] };
+      s.version = 5;
     }
     if (s.version !== SAVE_VERSION) return null;
     s.fx = [];

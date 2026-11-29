@@ -9,13 +9,32 @@ import {
   LEAGUES,
   MANAGER,
   PARTY_COST,
+  SCHOOL_COST,
+  SCHOOL_FEE,
+  SCHOOL_SETUP,
+  SCHOOL_UPGRADES,
+  TAXI_CAR,
+  TAXI_MAX,
+  TAXI_SETUP,
+  TAXI_STAND,
+  TIERS,
   SectorId,
   STATION_COST,
   STATION_UPGRADES,
   TRANSFERS,
 } from '../game/data';
 import {
+  addTaxi,
   bankBranchDaily,
+  growSchool,
+  openEdu,
+  openSchool,
+  openTaxi,
+  openTaxiStand,
+  schoolDaily,
+  schoolGrowCost,
+  taxiCarDaily,
+  upgradeSchool,
   buyClub,
   buyStation,
   clubDailyCost,
@@ -43,7 +62,7 @@ import {
 import { signed, tlShort } from '../game/format';
 import { store, useGame } from '../game/store';
 
-type Sheet = 'istasyon' | 'kargo' | 'banka' | 'kulup' | null;
+type Sheet = 'istasyon' | 'kargo' | 'banka' | 'kulup' | 'taksi' | 'okul' | null;
 
 export function Sectors() {
   const g = useGame();
@@ -87,6 +106,22 @@ export function Sectors() {
         ? `Güç ${s.club.power} · ${s.club.points} puan (${s.club.played}/8 maç) · dün ${signed(prev('kulup'))}`
         : '3. Lig\'den Süper Lig\'e. Kulübün şehrindeki hatlarda talep artar.',
       cost: CLUB_COST,
+    },
+    {
+      id: 'taksi',
+      title: `${s.firm} Taksi`,
+      active: s.taxi.open,
+      status: s.taxi.open ? `${s.taxi.stands.reduce((n, x) => n + x.cars, 0)} taksi` : 'Kurulmadı',
+      line: s.taxi.open ? `${s.taxi.stands.length} durak · dün ${signed(prev('taksi'))}` : 'İlçelerine sarı taksi durağı aç. Lüks ilçede taksi daha çok kazanır.',
+      cost: TAXI_SETUP,
+    },
+    {
+      id: 'okul',
+      title: `${s.firm} Koleji`,
+      active: s.edu.open,
+      status: s.edu.open ? `${s.edu.schools.reduce((n, x) => n + x.students, 0).toLocaleString('tr-TR')} öğrenci` : 'Kurulmadı',
+      line: s.edu.open ? `${s.edu.schools.length} kampüs · dün ${signed(prev('okul'))}` : 'Kampüs aç, öğrenci kaydet. Okul servislerini kendi otobüslerin taşır.',
+      cost: SCHOOL_SETUP,
     },
   ];
 
@@ -152,6 +187,8 @@ export function Sectors() {
           {open === 'kargo' && <KargoSheet />}
           {open === 'banka' && <BankSheet />}
           {open === 'kulup' && <ClubSheet />}
+          {open === 'taksi' && <TaxiSheet />}
+          {open === 'okul' && <SchoolSheet />}
         </SheetFrame>
       )}
     </div>
@@ -494,6 +531,147 @@ function ClubSheet() {
   );
 }
 
+function TaxiSheet() {
+  const s = useGame().state!;
+  if (!s.taxi.open)
+    return (
+      <SetupCard
+        text="Taksi şirketini kur, sonra terminalin olan ilçelere durak aç. Her durak 3 sarı taksiyle başlar, 12'ye kadar büyür. Taksi geliri ilçenin kalabalığına ve sınıfına bağlı."
+        cost={TAXI_SETUP}
+        label="Taksi şirketini kur"
+        onBuy={() => store.act((x) => openTaxi(x), 'Taksi şirketi kuruldu')}
+      />
+    );
+  const free = s.offices.filter((o) => o.startsWith('d-') && !s.taxi.stands.some((x) => x.district === o));
+  return (
+    <div className="two-col">
+      <div className="stack">
+        <div className="stats">
+          <Stat label="Dün" value={signed(s.sectorPrev.taksi ?? 0)} good />
+          <Stat label="Toplam" value={tlShort(s.sectorTotal.taksi ?? 0)} />
+          <Stat label="Taksi" value={String(s.taxi.stands.reduce((n, x) => n + x.cars, 0))} />
+        </div>
+        {s.taxi.stands.length === 0 && <small className="muted">Henüz durak yok. Sağdan bir ilçe seç.</small>}
+        {s.taxi.stands.map((st) => (
+          <div className="upgrade" key={st.district}>
+            <span>
+              <b>{nodeName(st.district)}</b> · {st.cars}/{TAXI_MAX} taksi
+              <small className="muted" style={{ display: 'block' }}>
+                Taksi başı günde {tlShort(taxiCarDaily(s, st.district))}
+              </small>
+            </span>
+            <button className="btn sm" disabled={st.cars >= TAXI_MAX || s.money < TAXI_CAR} onClick={() => store.act((x) => addTaxi(x, st.district))}>
+              +1 taksi · {tlShort(TAXI_CAR)}
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="stack">
+        <span className="eyebrow">Yeni durak · 3 taksi dahil</span>
+        {free.length === 0 && <small className="muted">Terminalin olan her ilçede durağın var. Haritadan yeni ilçe aç.</small>}
+        <div className="city-list">
+          {free.map((d) => {
+            const tier = Number(node(d).tier);
+            const cost = TAXI_STAND[tier];
+            return (
+              <button key={d} className="city-opt" disabled={s.money < cost} onClick={() => store.act((x) => openTaxiStand(x, d), 'Durak açıldı')}>
+                <span style={{ fontWeight: 700 }}>{nodeName(d)}</span>
+                <span className="num">{tlShort(cost)}</span>
+                <small style={{ color: TIERS[tier].color }}>{TIERS[tier].name}</small>
+                <small>Günde ≈ {tlShort(taxiCarDaily(s, d) * 3)}</small>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SchoolSheet() {
+  const s = useGame().state!;
+  const [sel, setSel] = useState(s.edu.schools[0]?.id ?? '');
+  if (!s.edu.open)
+    return (
+      <SetupCard
+        text="Eğitim şirketini kur, ilçelere kampüs aç. Öğrenci sayısı başarı oranına ve ilçenin kalabalığına göre artar; lüks ilçede ücret yüksek. Okul servislerini şehir otobüslerin taşır, ek gelir getirir."
+        cost={SCHOOL_SETUP}
+        label="Eğitim şirketini kur"
+        onBuy={() => store.act((x) => openEdu(x), 'Kolej kuruldu')}
+      />
+    );
+  const sc = s.edu.schools.find((x) => x.id === sel) ?? s.edu.schools[0];
+  const free = s.offices.filter((o) => o.startsWith('d-') && !s.edu.schools.some((x) => x.district === o));
+  return (
+    <div className="two-col">
+      <div className="stack">
+        {sc ? (
+          <>
+            <div className="chips">
+              {s.edu.schools.map((x) => (
+                <button key={x.id} className="btn sm" aria-pressed={x.id === sc.id} onClick={() => setSel(x.id)}>
+                  {nodeName(x.district)}
+                </button>
+              ))}
+            </div>
+            <div className="stats">
+              <Stat label="Öğrenci" value={`${sc.students.toLocaleString('tr-TR')} / ${sc.cap.toLocaleString('tr-TR')}`} />
+              <Stat label="Başarı" value={`%${Math.round(sc.success)}`} />
+              <Stat label="Günlük" value={signed(schoolDaily(s, sc))} good />
+            </div>
+            <div className="bar">
+              <i style={{ width: `${(sc.students / sc.cap) * 100}%` }} />
+            </div>
+            <small className="muted">
+              Yıllık ücret {tlShort(SCHOOL_FEE[Number(node(sc.district).tier)])} · servis geliri günde {tlShort(sc.students * 25)}
+            </small>
+            {SCHOOL_UPGRADES.map((u) => {
+              const has = sc.upgrades.includes(u.id);
+              return (
+                <div key={u.id} className={`upgrade ${has ? 'done' : ''}`}>
+                  <span>
+                    {u.name}
+                    <small className="muted"> · başarı +{u.success}</small>
+                  </span>
+                  {has ? (
+                    <span className="good">✓</span>
+                  ) : (
+                    <button className="btn sm" disabled={s.money < u.cost} onClick={() => store.act((x) => upgradeSchool(x, sc.id, u.id))}>
+                      {tlShort(u.cost)}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <button className="btn primary" disabled={sc.cap >= 4000 || s.money < schoolGrowCost(sc)} onClick={() => store.act((x) => growSchool(x, sc.id), 'Kampüs büyüdü')}>
+              Büyüt +500 öğrenci · {tlShort(schoolGrowCost(sc))}
+            </button>
+          </>
+        ) : (
+          <small className="muted">Henüz kampüs yok. Sağdan bir ilçe seç.</small>
+        )}
+      </div>
+      <div className="stack">
+        <span className="eyebrow">Yeni kampüs</span>
+        {free.length === 0 && <small className="muted">Terminalin olan her ilçede kampüsün var.</small>}
+        <div className="city-list">
+          {free.map((d) => {
+            const tier = Number(node(d).tier);
+            return (
+              <button key={d} className="city-opt" disabled={s.money < SCHOOL_COST[tier]} onClick={() => store.act((x) => openSchool(x, d), 'Kampüs açıldı')}>
+                <span style={{ fontWeight: 700 }}>{nodeName(d)}</span>
+                <span className="num">{tlShort(SCHOOL_COST[tier])}</span>
+                <small style={{ color: TIERS[tier].color }}>{TIERS[tier].name}</small>
+                <small>Yıllık ücret {tlShort(SCHOOL_FEE[tier])}</small>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Stat({ label, value, good }: { label: string; value: string; good?: boolean }) {
   return (
     <div className="stat">
@@ -510,6 +688,8 @@ const ICON_COLORS: Record<string, string> = {
   kulup: '#3fd49a',
   tesis: '#c38cff',
   parti: '#8e98b3',
+  taksi: '#f6c90e',
+  okul: '#8ab4ff',
 };
 
 function SectorIcon({ id }: { id: string }) {
@@ -526,6 +706,8 @@ function SectorIcon({ id }: { id: string }) {
     ),
     tesis: <path d="M4 20V10l8-6 8 6v10M9 20v-5h6v5M8 11h2M14 11h2" />,
     parti: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+    taksi: <path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2M9 4h6M7.5 13h.01M16.5 13h.01" />,
+    okul: <path d="M2 9l10-5 10 5-10 5L2 9zm4 2v5c2 2 10 2 12 0v-5M22 9v6" />,
   };
   return (
     <span className="sector-icon" style={{ color: c, background: `color-mix(in srgb, ${c} 16%, transparent)` }}>
