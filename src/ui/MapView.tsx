@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { CITIES, CITY, COUNTRIES, COUNTRY, DISTRICT, DISTRICTS, IST_OUTLINE, MODEL, OUTLINE, TIERS } from '../game/data';
+import { PointerEvent as RPointerEvent, ReactNode, useRef, useState } from 'react';
+import { CITIES, CITY, COUNTRIES, COUNTRY, DISTRICT, DISTRICTS, MODEL, TIERS } from '../game/data';
+import { IST_SHAPES, PROVINCE_SHAPES } from '../game/geo';
 import {
   baseRate,
   canPay,
@@ -22,35 +23,18 @@ import { hoursLabel, tl, tlShort } from '../game/format';
 import { store, useGame } from '../game/store';
 import { Stars } from './common';
 
-// Türkiye: düz enlem-boylam izdüşümü
-const K = 66;
-function projTR(lon: number, lat: number): [number, number] {
-  return [(lon - 25.6) * K * 0.777, (42.3 - lat) * K];
-}
-// İstanbul: merkezi büyüten "balıkgözü" izdüşüm, böylece sık ilçeler ayrışır
-function projIST(lon: number, lat: number): [number, number] {
-  const f = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.6);
-  const x = f((lon - 29.0) * 0.755);
-  const y = f(lat - 41.02);
-  return [480 + x * 560, 290 - y * 470];
-}
-/** Kenarları sıklaştırıp izdüşür: balıkgözünde kıyılar düz çizgi yerine eğri görünür. */
-function densify(poly: [number, number][], n: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
-    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
-  }
-  return out;
-}
-const pathOf = (polys: [number, number][][], p: (lon: number, lat: number) => [number, number], n = 1) =>
-  polys.map((poly) => 'M' + densify(poly, n).map(([lon, lat]) => p(lon, lat).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z');
-/** Kalabalık ilçelerde etiketi noktanın altına yaz. */
-const LABEL_BELOW = new Set(['d-bağcılar', 'd-bakırköy', 'd-küçükçekmece', 'd-fatih', 'd-kadıköy', 'd-maltepe', 'd-beyoğlu', 'd-üsküdar', 'd-esenyurt', 'd-eyüpsultan', 'd-sultanbeyli', 'd-pendik', 'de-köln', 'de-frankfurt', 'az-sumgayıt', 'bg-burgaz', 'ge-rustavi']);
-const TR_PATHS = pathOf(OUTLINE, projTR);
+type Proj = (lon: number, lat: number) => [number, number];
+
+// Türkiye: düz enlem-boylam izdüşümü (1000 × 440)
+const projTR: Proj = (lon, lat) => [(lon - 25.6) * 66 * 0.777, (42.3 - lat) * 66];
+// İstanbul: gerçek ölçekli izdüşüm (1000 × 540)
+const projIST: Proj = (lon, lat) => [(lon - 27.95) * 662 * 0.754, (41.6 - lat) * 662];
+
+const pathOf = (polys: [number, number][][], p: Proj) =>
+  polys.map((poly) => 'M' + poly.map(([lon, lat]) => p(lon, lat).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join('');
 
 /** Ülke haritası: dış hattı 1000×560 kutuya sığdır. */
-function makeProj(cid: string) {
+function makeProj(cid: string): Proj {
   const pts = COUNTRY[cid].outline.flat();
   const lons = pts.map((p) => p[0]);
   const lats = pts.map((p) => p[1]);
@@ -59,11 +43,85 @@ function makeProj(cid: string) {
   const sc = Math.min(900 / ((x1 - x0) * k), 480 / (y1 - y0));
   const ox = (1000 - (x1 - x0) * k * sc) / 2;
   const oy = (560 - (y1 - y0) * sc) / 2;
-  return (lon: number, lat: number): [number, number] => [ox + (lon - x0) * k * sc, oy + (y1 - lat) * sc];
+  return (lon, lat) => [ox + (lon - x0) * k * sc, oy + (y1 - lat) * sc];
 }
-const C_PROJ: Record<string, (lon: number, lat: number) => [number, number]> = Object.fromEntries(COUNTRIES.map((c) => [c.id, makeProj(c.id)]));
-const C_PATHS: Record<string, string[]> = Object.fromEntries(COUNTRIES.map((c) => [c.id, pathOf(c.outline, C_PROJ[c.id])]));
-const IST_PATHS = pathOf(IST_OUTLINE, projIST, 14);
+const C_PROJ: Record<string, Proj> = Object.fromEntries(COUNTRIES.map((c) => [c.id, makeProj(c.id)]));
+const C_PATHS: Record<string, string> = Object.fromEntries(COUNTRIES.map((c) => [c.id, pathOf(c.outline, C_PROJ[c.id])]));
+
+// İlçe şekilleri: oyun kimliğiyle eşle
+const IST_PATH: Record<string, string> = {};
+const IST_CENTER: Record<string, [number, number]> = {};
+for (const d of DISTRICTS) {
+  const sh = IST_SHAPES[d.name];
+  IST_PATH[d.id] = sh ? pathOf(sh.rings, projIST) : '';
+  const [clon, clat] = sh ? sh.c : [d.lon, d.lat];
+  IST_CENTER[d.id] = projIST(clon, clat);
+}
+const CITY_BY_NAME: Record<string, string> = Object.fromEntries(CITIES.map((c) => [c.name, c.id]));
+const PROVINCES = PROVINCE_SHAPES.map((p) => ({ name: p.name, id: CITY_BY_NAME[p.name] as string | undefined, d: pathOf(p.rings, projTR) }));
+
+/** Yakınlaştırılıp parmakla kaydırılabilen SVG. Yazılar ve çizgiler ekranda aynı boyda kalır. */
+function ZoomSvg({ w, h, start, children, label }: { w: number; h: number; start?: { x: number; y: number; z: number }; children: (z: number) => ReactNode; label: string }) {
+  const [view, setView] = useState(start ?? { x: w / 2, y: h / 2, z: 1 });
+  const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const clamp = (v: { x: number; y: number; z: number }) => {
+    const z = Math.min(8, Math.max(1, v.z));
+    const hw = w / (2 * z);
+    const hh = h / (2 * z);
+    return { z, x: Math.min(w - hw, Math.max(hw, v.x)), y: Math.min(h - hh, Math.max(hh, v.y)) };
+  };
+  const zoom = (f: number) => setView((v) => clamp({ ...v, z: v.z * f }));
+  const vw = w / view.z;
+  const vh = h / view.z;
+  const down = (e: RPointerEvent) => {
+    drag.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
+  };
+  const move = (e: RPointerEvent) => {
+    const d = drag.current;
+    const el = svgRef.current;
+    if (!d || !el) return;
+    const dx = e.clientX - d.px;
+    const dy = e.clientY - d.py;
+    if (Math.abs(dx) + Math.abs(dy) > 6) d.moved = true;
+    if (!d.moved) return;
+    const scale = vw / el.getBoundingClientRect().width;
+    setView((v) => clamp({ ...v, x: d.x - dx * scale, y: d.y - dy * scale }));
+  };
+  const up = () => {
+    window.setTimeout(() => (drag.current = null), 0);
+  };
+  return (
+    <div className="zoom-wrap">
+      <svg
+        ref={svgRef}
+        className="map"
+        viewBox={`${view.x - vw / 2} ${view.y - vh / 2} ${vw} ${vh}`}
+        role="img"
+        aria-label={label}
+        style={{ ['--z' as string]: view.z }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerLeave={up}
+        onClickCapture={(e) => {
+          if (drag.current?.moved) e.stopPropagation();
+        }}
+        onWheel={(e) => zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2)}
+      >
+        {children(view.z)}
+      </svg>
+      <div className="zoom-btns">
+        <button className="icon-btn" aria-label="Yakınlaştır" onClick={() => zoom(1.5)}>
+          +
+        </button>
+        <button className="icon-btn" aria-label="Uzaklaştır" onClick={() => zoom(1 / 1.5)}>
+          −
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function MapView({ go }: { go: (t: string) => void }) {
   const g = useGame();
@@ -71,14 +129,11 @@ export function MapView({ go }: { go: (t: string) => void }) {
   const [view, setView] = useState<string>('ist');
   const [sel, setSel] = useState<string>(s.startDistrict);
   const [selCity, setSelCity] = useState<string>('ist');
-  const isIst = view === 'ist';
-  const foreign = COUNTRY[view] ? view : null;
   const [selForeign, setSelForeign] = useState<Record<string, string>>({});
-  const proj = isIst ? projIST : foreign ? C_PROJ[foreign] : projTR;
-  const routes = s.routes.filter((r) => (isIst ? r.kind === 'ic' : foreign ? r.country === foreign && !r.intl : r.kind === 'yol' && r.country === 'tr'));
-  const nodes = isIst ? DISTRICTS.map((d) => d.id) : foreign ? COUNTRY[foreign].cities.map((c) => c.id) : CITIES.map((c) => c.id);
-  const current = isIst ? sel : foreign ? (selForeign[foreign] ?? COUNTRY[foreign].cities[0].id) : selCity;
-  const pick = (id: string) => (isIst ? setSel(id) : foreign ? setSelForeign((m) => ({ ...m, [foreign]: id })) : setSelCity(id));
+  const foreign = COUNTRY[view] ? view : null;
+  const current = view === 'ist' ? sel : foreign ? (selForeign[foreign] ?? COUNTRY[foreign].cities[0].id) : selCity;
+  const pick = (id: string) => (view === 'ist' ? setSel(id) : foreign ? setSelForeign((m) => ({ ...m, [foreign]: id })) : setSelCity(id));
+
   if (view === 'world')
     return (
       <div className="stack">
@@ -86,14 +141,153 @@ export function MapView({ go }: { go: (t: string) => void }) {
         <CountriesPanel setView={setView} />
       </div>
     );
-  const pos = (id: string) => proj(node(id).lon, node(id).lat);
+
+  const busDots = (routes: typeof s.routes, pos: (id: string) => [number, number], z: number) =>
+    s.buses
+      .filter((b) => b.routeId && !b.charterId && b.delivered)
+      .map((b) => {
+        const r = routes.find((x) => x.id === b.routeId);
+        if (!r) return null;
+        const f = Math.min(1, b.progress / tripHours(r, MODEL[b.model].speed));
+        const t = b.dir === 0 ? f : 1 - f;
+        const [x1, y1] = pos(r.a);
+        const [x2, y2] = pos(r.b);
+        return <circle key={b.id} className="busdot" r={6 / Math.sqrt(z)} cx={x1 + (x2 - x1) * t} cy={y1 + (y2 - y1) * t} />;
+      });
+  const routeLines = (routes: typeof s.routes, pos: (id: string) => [number, number]) =>
+    routes.map((r) => {
+      const [x1, y1] = pos(r.a);
+      const [x2, y2] = pos(r.b);
+      return <line key={r.id} className="route" style={{ stroke: s.color }} x1={x1} y1={y1} x2={x2} y2={y2} />;
+    });
+
+  let map: ReactNode;
+  if (view === 'ist') {
+    const routes = s.routes.filter((r) => r.kind === 'ic');
+    const pos = (id: string) => IST_CENTER[id];
+    const [sx, sy] = IST_CENTER[s.startDistrict];
+    map = (
+      <ZoomSvg key="ist" w={1000} h={540} start={{ x: sx, y: sy, z: 2.4 }} label="İstanbul ilçe haritası">
+        {(z) => (
+          <>
+            <rect x={0} y={0} width={1000} height={540} className="sea-bg" />
+            {DISTRICTS.map((d) => {
+              const office = s.offices.includes(d.id);
+              return (
+                <path
+                  key={d.id}
+                  d={IST_PATH[d.id]}
+                  className={`district ${office ? 'office' : ''} ${d.id === current ? 'sel' : ''}`}
+                  style={{ fill: TIERS[d.tier].color, ['--brand' as string]: s.color }}
+                  onClick={() => pick(d.id)}
+                  role="button"
+                  aria-label={d.name}
+                />
+              );
+            })}
+            {routeLines(routes, pos)}
+            {busDots(routes, pos, z)}
+            {DISTRICTS.map((d) => {
+              const [x, y] = IST_CENTER[d.id];
+              const office = s.offices.includes(d.id);
+              const show = z >= 1.7 || office || d.id === current || d.pop >= 700;
+              return (
+                <g key={d.id} className="dlabel" onClick={() => pick(d.id)}>
+                  {office && <circle cx={x} cy={y} r={7 / Math.sqrt(z)} fill={s.color} stroke="#fff" strokeWidth={2 / z} />}
+                  {show && (
+                    <text x={x} y={y - 10 / z} textAnchor="middle">
+                      {d.name}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+            <text x={520 * 1} y={60} className="sea">
+              KARADENİZ
+            </text>
+            <text x={380} y={520} className="sea">
+              MARMARA DENİZİ
+            </text>
+          </>
+        )}
+      </ZoomSvg>
+    );
+  } else if (foreign) {
+    const proj = C_PROJ[foreign];
+    const routes = s.routes.filter((r) => r.country === foreign && !r.intl);
+    const pos = (id: string) => proj(node(id).lon, node(id).lat);
+    map = (
+      <ZoomSvg key={foreign} w={1000} h={560} label={`${COUNTRY[foreign].name} haritası`}>
+        {(z) => (
+          <>
+            <path d={C_PATHS[foreign]} className="land" />
+            {routeLines(routes, pos)}
+            {busDots(routes, pos, z)}
+            {COUNTRY[foreign].cities.map((c) => {
+              const [x, y] = pos(c.id);
+              const office = s.offices.includes(c.id);
+              const r = (8 + Math.sqrt(c.pop) * 5) / Math.sqrt(z);
+              return (
+                <g key={c.id} className={`city ${office ? 'office' : ''} ${c.id === current ? 'sel' : ''}`} onClick={() => pick(c.id)} role="button" aria-label={c.name}>
+                  <circle cx={x} cy={y} r={Math.max(r, 16 / z)} fill="transparent" />
+                  <circle className="ring" cx={x} cy={y} r={r + 4 / z} />
+                  <circle className="dot" cx={x} cy={y} r={r} />
+                  {office && <circle cx={x} cy={y} r={r * 0.45} fill={s.color} stroke="#fff" strokeWidth={2 / z} />}
+                  <text x={x} y={y - r - 6 / z} textAnchor="middle">
+                    {c.name}
+                  </text>
+                </g>
+              );
+            })}
+          </>
+        )}
+      </ZoomSvg>
+    );
+  } else {
+    const routes = s.routes.filter((r) => r.kind === 'yol' && r.country === 'tr');
+    const pos = (id: string) => projTR(node(id).lon, node(id).lat);
+    map = (
+      <ZoomSvg key="tr" w={1000} h={440} label="Türkiye il haritası">
+        {(z) => (
+          <>
+            {PROVINCES.map((p) => {
+              const office = p.id ? s.offices.includes(p.id) : false;
+              return (
+                <path
+                  key={p.name}
+                  d={p.d}
+                  className={`province ${p.id ? 'playable' : ''} ${office ? 'office' : ''} ${p.id && p.id === current ? 'sel' : ''}`}
+                  style={office ? { fill: s.color } : undefined}
+                  onClick={() => p.id && pick(p.id)}
+                  role={p.id ? 'button' : undefined}
+                  aria-label={p.name}
+                />
+              );
+            })}
+            {routeLines(routes, pos)}
+            {busDots(routes, pos, z)}
+            {CITIES.map((c) => {
+              const [x, y] = pos(c.id);
+              const office = s.offices.includes(c.id);
+              const show = office || c.id === current || c.pop >= 1.8 || z >= 2;
+              return show ? (
+                <text key={c.id} x={x} y={y + 4 / z} textAnchor="middle" className="plabel" onClick={() => pick(c.id)}>
+                  {c.name}
+                </text>
+              ) : null;
+            })}
+          </>
+        )}
+      </ZoomSvg>
+    );
+  }
 
   return (
     <div className="map-wrap">
       <section className="panel" style={{ padding: 8 }}>
-        <div className="spread" style={{ padding: '2px 6px 6px' }}>
+        <div className="spread" style={{ padding: '2px 6px 6px', flexWrap: 'wrap' }}>
           <ViewTabs view={view} setView={setView} />
-          {isIst && (
+          {view === 'ist' && (
             <div className="row legend">
               {TIERS.map((t) => (
                 <span key={t.name}>
@@ -104,68 +298,10 @@ export function MapView({ go }: { go: (t: string) => void }) {
             </div>
           )}
         </div>
-        <div className="map-scroll">
-          <svg className="map" viewBox={isIst || foreign ? '0 0 1000 560' : '0 0 1000 440'} role="img" aria-label="Hat haritası">
-            {(isIst ? IST_PATHS : foreign ? C_PATHS[foreign] : TR_PATHS).map((d, i) => (
-              <path key={i} d={d} className="land" />
-            ))}
-            {isIst && (
-              <>
-                <text x="150" y="70" className="sea">
-                  KARADENİZ
-                </text>
-                <text x="250" y="540" className="sea">
-                  MARMARA DENİZİ
-                </text>
-              </>
-            )}
-            {routes.map((r) => {
-              const [x1, y1] = pos(r.a);
-              const [x2, y2] = pos(r.b);
-              return <line key={r.id} className="route" style={{ stroke: s.color }} x1={x1} y1={y1} x2={x2} y2={y2} />;
-            })}
-            {s.buses
-              .filter((b) => b.routeId && !b.charterId && b.delivered)
-              .map((b) => {
-                const r = routes.find((x) => x.id === b.routeId);
-                if (!r) return null;
-                const f = Math.min(1, b.progress / tripHours(r, MODEL[b.model].speed));
-                const t = b.dir === 0 ? f : 1 - f;
-                const [x1, y1] = pos(r.a);
-                const [x2, y2] = pos(r.b);
-                return <circle key={b.id} className="busdot" r={isIst ? 7 : 6} cx={x1 + (x2 - x1) * t} cy={y1 + (y2 - y1) * t} />;
-              })}
-            {nodes.map((id) => {
-              const n = node(id);
-              const [x, y] = pos(id);
-              const office = s.offices.includes(id);
-              const r = isIst ? 7 + Math.sqrt(n.popM) * 9 : foreign ? 8 + Math.sqrt(n.popM) * 5 : 4 + Math.sqrt(n.popM) * 2;
-              const label = isIst || foreign || office || id === current || n.popM >= 1.8;
-              const fill = isIst ? TIERS[n.tier].color : undefined;
-              return (
-                <g
-                  key={id}
-                  className={`city ${office ? 'office' : ''} ${id === current ? 'sel' : ''}`}
-                  onClick={() => pick(id)}
-                  role="button"
-                  aria-label={n.name}
-                >
-                  <circle cx={x} cy={y} r={Math.max(r, 16)} fill="transparent" />
-                  <circle className="ring" cx={x} cy={y} r={r + 5} />
-                  <circle className="dot" cx={x} cy={y} r={r} style={fill ? { fill, opacity: office ? 1 : 0.55 } : undefined} />
-                  {office && <circle cx={x} cy={y} r={r * 0.45} fill={s.color} stroke="#fff" strokeWidth="2" />}
-                  {label && (
-                    <text x={x} y={LABEL_BELOW.has(id) ? y + r + 16 : y - r - 6} textAnchor="middle">
-                      {isIst ? n.name : nodeName(id)}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+        {map}
+        <small className="muted attribution">Harita: geoBoundaries · © OpenStreetMap katkıcıları (ODbL) · sürükle, +/− ile yakınlaştır</small>
       </section>
-      {isIst ? (
+      {view === 'ist' ? (
         <DistrictPanel id={sel} setSel={setSel} go={go} toTR={() => setView('tr')} />
       ) : (
         <CityPanel id={current} setSel={pick} go={go} country={foreign ?? 'tr'} />

@@ -105,7 +105,8 @@ Her sektörün kuruluş bedeli, şube/geliştirme maliyeti ve maaşlı müdürü
 - **v0.3 (yapıldı)**: ilçeden başlangıç, kiralama/pazarlık, şoförler, kredi, altın, borsa, olaylar, teslimat süresi, jeton, marka, sesler.
 - **v0.4 (yapıldı)**: ülkeler (Bulgaristan, Gürcistan, Azerbaycan, Almanya), ayrı ülke kasaları, döviz ofisi, İstanbul'dan gurbetçi hatları, iOS ses düzeltmesi.
 - **v0.5 (yapıldı)**: taksi filosu (ilçe durakları, 12 taksiye kadar), özel okul (kampüs, başarı, büyütme, okul servisi geliri).
-- **v0.6**: gerçek ilçe sınırlı harita, uygulama paketleme (Capacitor), bulut kayıt.
+- **v0.6 (yapıldı)**: gerçek sınırlı İstanbul ilçe haritası (38 ilçe) ve 81 il haritası, yakınlaştırma ve kaydırma.
+- **v0.7**: uygulama paketleme (Capacitor), bulut kayıt.
 - **v0.3**: Capacitor ile iOS ve Android; AdMob ödüllü reklam; RevenueCat ile satın alma; bulut kayıt.
 - **v0.4**: online sıralama, canlı hat savaşı, parti ve belediye seçimi.
 

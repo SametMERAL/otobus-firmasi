@@ -1171,3 +1171,93 @@ button.sector-card:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ---------- v0.6 gerçek harita ---------- */
+.zoom-wrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b1426;
+  touch-action: none;
+}
+.zoom-wrap .map {
+  min-width: 0;
+  width: 100%;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zoom-btns {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zoom-btns .icon-btn {
+  font-size: 20px;
+  font-weight: 700;
+}
+.map .sea-bg {
+  fill: #0b1426;
+}
+.map .district {
+  fill-opacity: 0.35;
+  stroke: #0b1426;
+  stroke-width: 1.2px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+.map .district.office {
+  fill-opacity: 0.85;
+}
+.map .district.sel {
+  stroke: var(--board);
+  stroke-width: 2.5px;
+}
+.map .district.office:not(.sel) {
+  stroke: var(--brand);
+  stroke-width: 2px;
+}
+.map .dlabel text,
+.map .plabel {
+  fill: #e8ecf6;
+  font-size: calc(12px / var(--z, 1));
+  font-family: var(--body);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #0b1426;
+  stroke-width: calc(3px / var(--z, 1));
+  cursor: pointer;
+}
+.map .province {
+  fill: #1a2238;
+  stroke: #2f3a5a;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.map .province.playable {
+  fill: #283353;
+  cursor: pointer;
+}
+.map .province.office {
+  fill-opacity: 0.8;
+}
+.map .province.sel {
+  stroke: var(--board);
+  stroke-width: 2.5px;
+}
+.map .route,
+.map .busdot {
+  vector-effect: non-scaling-stroke;
+}
+.map .city text {
+  font-size: calc(16px / var(--z, 1));
+  stroke-width: calc(3px / var(--z, 1));
+}
+.attribution {
+  display: block;
+  font-size: 11px;
+  padding: 4px 6px 0;
+}

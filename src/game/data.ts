@@ -348,6 +348,16 @@ export const DISTRICTS: District[] = [
   D('Sultanbeyli', 'Anadolu', 29.27, 40.96, 360, 0),
   D('Tuzla', 'Anadolu', 29.3, 40.82, 290, 0),
   D('Şile', 'Anadolu', 29.61, 41.17, 40, 1),
+  D('Avcılar', 'Avrupa', 28.72, 41.02, 450, 1),
+  D('Bayrampaşa', 'Avrupa', 28.9, 41.05, 270, 1),
+  D('Büyükçekmece', 'Avrupa', 28.54, 41.05, 270, 1),
+  D('Çatalca', 'Avrupa', 28.36, 41.33, 75, 0),
+  D('Çekmeköy', 'Anadolu', 29.28, 41.07, 290, 1),
+  D('Esenler', 'Avrupa', 28.87, 41.06, 440, 0),
+  D('Güngören', 'Avrupa', 28.88, 41.02, 280, 0),
+  D('Kağıthane', 'Avrupa', 28.98, 41.08, 460, 1),
+  D('Sultangazi', 'Avrupa', 28.87, 41.12, 540, 0),
+  D('Zeytinburnu', 'Avrupa', 28.91, 41.01, 290, 1),
 ];
 export const DISTRICT: Record<string, District> = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
 
