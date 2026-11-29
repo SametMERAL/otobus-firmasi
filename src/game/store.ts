@@ -1,6 +1,7 @@
-// Holds the live game state, runs the clock, saves to localStorage.
+// Canlı oyun durumu: saati çalıştırır, sesleri çalar, localStorage'a kaydeder.
 import { useSyncExternalStore } from 'react';
 import {
+  ActionResult,
   advance,
   deserialize,
   GameState,
@@ -9,10 +10,10 @@ import {
   OFFLINE_EFFICIENCY,
   serialize,
   TickSummary,
-  ActionResult,
 } from './engine';
+import { play } from './sfx';
 
-const KEY = 'otobus-firmasi-save-v1';
+const KEY = 'otobus-firmasi-save';
 
 export interface OfflineReport extends TickSummary {
   awaySec: number;
@@ -27,16 +28,22 @@ class Store {
   state: GameState | null = null;
   offline: OfflineReport | null = null;
   toast: { text: string; tone: 'good' | 'bad'; id: number } | null = null;
+  /** son saniyede kasaya giren para (üst bardaki uçan rakam) */
+  flow = { amount: 0, id: 0 };
+  oldSave = false;
   private version = 0;
   private listeners = new Set<Listener>();
   private timer: number | undefined;
   private lastTick = 0;
   private lastSave = 0;
+  private flowAcc = 0;
+  private flowAt = 0;
 
   constructor() {
     let raw: string | null = null;
     try {
       raw = localStorage.getItem(KEY);
+      this.oldSave = !raw && !!localStorage.getItem('otobus-firmasi-save-v1');
     } catch {
       raw = null;
     }
@@ -64,18 +71,22 @@ class Store {
     this.emit();
   }
 
-  /** Run an engine action against the live state. */
-  act(fn: (s: GameState) => ActionResult | void, okText?: string) {
+  /** Motor eylemini canlı duruma uygula. */
+  act<R extends ActionResult>(fn: (s: GameState) => R | void, okText?: string): R | void {
     if (!this.state) return;
     const res = fn(this.state);
-    if (res && !res.ok) this.showToast(res.reason, 'bad');
-    else if (okText) this.showToast(okText, 'good');
+    if (res && !res.ok) {
+      this.showToast(res.reason, 'bad');
+      play('bad');
+    } else if (okText) this.showToast(okText, 'good');
+    this.drainFx();
     this.save();
     this.emit();
+    return res;
   }
 
   showToast(text: string, tone: 'good' | 'bad') {
-    const id = Date.now();
+    const id = Date.now() + Math.random();
     this.toast = { text, tone, id };
     this.emit();
     window.setTimeout(() => {
@@ -97,9 +108,16 @@ class Store {
     try {
       localStorage.removeItem(KEY);
     } catch {
-      /* storage unavailable */
+      /* depolama yok */
     }
     this.emit();
+  }
+
+  private drainFx() {
+    const s = this.state;
+    if (!s || !s.fx.length) return;
+    for (const f of s.fx) play(f);
+    s.fx.length = 0;
   }
 
   private catchUp(awayMs: number) {
@@ -110,13 +128,14 @@ class Store {
     const before = this.state.money;
     const sum: TickSummary = { trips: 0, pax: 0, revenue: 0, cost: 0, days: 0 };
     advance(this.state, countedSec * HOURS_PER_SEC, OFFLINE_EFFICIENCY, sum);
+    this.state.fx.length = 0;
     this.offline = { ...sum, awaySec, countedSec, moneyBefore: before, moneyAfter: this.state.money };
   }
 
   run() {
     if (this.timer) return;
     this.lastTick = performance.now();
-    const onVis = () => {
+    document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.save();
       else if (this.state) {
         const away = Date.now() - this.state.lastSeen;
@@ -127,18 +146,26 @@ class Store {
         }
         this.lastTick = performance.now();
       }
-    };
-    document.addEventListener('visibilitychange', onVis);
+    });
     this.timer = window.setInterval(() => {
-      const now = performance.now();
-      const dt = Math.min(1, (now - this.lastTick) / 1000);
-      this.lastTick = now;
+      const t = performance.now();
+      const dt = Math.min(1, (t - this.lastTick) / 1000);
+      this.lastTick = t;
       const s = this.state;
       if (!s || document.visibilityState === 'hidden') return;
       const speed = Date.now() < s.boostUntil ? 2 : 1;
+      const before = s.today.revenue;
+      const beforeDay = s.day;
       advance(s, dt * HOURS_PER_SEC * speed);
+      if (s.day === beforeDay) this.flowAcc += Math.max(0, s.today.revenue - before);
+      if (t - this.flowAt > 1000) {
+        if (this.flowAcc > 0) this.flow = { amount: this.flowAcc, id: this.flow.id + 1 };
+        this.flowAcc = 0;
+        this.flowAt = t;
+      }
       s.lastSeen = Date.now();
-      if (now - this.lastSave > 5000) this.save();
+      this.drainFx();
+      if (t - this.lastSave > 5000) this.save();
       this.emit();
     }, 100);
   }
@@ -150,7 +177,7 @@ class Store {
     try {
       localStorage.setItem(KEY, serialize(this.state));
     } catch {
-      /* storage unavailable: game still runs this session */
+      /* depolama yok: oyun bu oturumda yine çalışır */
     }
   }
 }

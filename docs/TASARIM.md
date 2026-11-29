@@ -16,6 +16,20 @@ Türkiye'de 16–45 yaş, tycoon/idle seven, telefonda kısa ama sık oynayan oy
 | Siyaset | Yok (yorumlarda isteniyor) | Hayali parti, belediye seçimi, ruhsat gücü |
 | Hukuk | Gerçek kulübe benzeyen adlar | Her şey hayali isimli |
 
+## v0.3 çekirdek: "dur şunu da yapayım" hissi
+Oyuncu asla sadece beklememeli. Aynı anda birkaç iş akar:
+- **İlçeden başla:** İstanbul'un 28 ilçesi (lüks / premium / orta / ekonomik). İlk terminal ücretsiz; yeni terminal ilçe sınıfına göre 150 B – 650 B ₺. Lüks ilçede bilet ×1,45, ekonomik ilçede ×0,85 ama kalabalık.
+- **Kısa seferler:** İlçe hatlarında sefer birkaç saniye sürer; para sürekli akar (üst barda uçan "+₺").
+- **Otogar ve Türkiye:** İstanbul Otogarı'nda yazıhane (3 M ₺) şehirlerarası seferleri açar. Diğer şehirler oyun parasıyla ya da ₺9,99 ile açılır.
+- **Kiralama ve pazarlık:** Düğün konvoyu, okul gezisi, taraftar otobüsü... Kabul et, %10 ya da %25 fazlasını iste (müşteri kabul eder, son sözünü söyler ya da gider), reklam izleyip teklifi %10 artır.
+- **Şoförler:** Her çalışan otobüse şoför gerekir. Başvuranlar yıldızlı ve maaşlı; yıldız arızayı azaltır, itibarı artırır. Zam isteyen şoför küsüp gidebilir.
+- **Banka kredisi:** Limit firma değerine ve kredi notuna bağlı. 30 gün taksit, erken kapatma indirimi. Kasa eksiye düşebilir; sınırın altında 3 gün kalırsan haciz.
+- **Gram altın ve borsa:** Günlük oynayan fiyatlar, %1 makas. Yolcudan duyulan "borsa fısıltısı" kumarı.
+- **Seçimli olaylar:** Muayene, trafik cezası, viral kolonya şovu, belediye ricası, mahalle takımı sponsorluğu.
+- **Fabrika teslimatı:** Otobüs 1–3 günde gelir; jetonla hemen ya da reklamla 1 gün erken. Satın almadan önce reklam izle: %10 indirim.
+- **Kimlik:** Firma adı, rengi (otobüs şeridi ve hatlar bu renkte) ve logosu oyuncunun.
+- **Sesler:** Yazar kasa, korna, motor, hakem düdüğü, bildirim zili; üst bardan kapatılabilir.
+
 ## Çekirdek döngü
 1. **Yazıhane aç**: şehir başına bir kerelik ücret (nüfusa göre).
 2. **Hat ruhsatı al**: iki uçta yazıhane gerekir, ücret mesafeyle orantılı.
@@ -88,7 +102,8 @@ Her sektörün kuruluş bedeli, şube/geliştirme maliyeti ve maaşlı müdürü
 ## Yol haritası
 - **v0.1 (bu prototip)**: tarayıcıda oynanır. 29 şehir, 5 otobüs, hat/fiyat/ikram, rakipler, olaylar, mola tesisi, kargo, hedefler, kapalıyken kazanç, sahte reklam.
 - **v0.2 (yapıldı)**: yavaşlatılmış tempo, yatay düzen, akaryakıt, kargo, banka, futbol kulübü, müdürler.
-- **v0.3**: ülkeler ve döviz ofisi, 81 il ve gerçek il sınırlı harita, şoför ve muavin yönetimi, kredi.
+- **v0.3 (yapıldı)**: ilçeden başlangıç, kiralama/pazarlık, şoförler, kredi, altın, borsa, olaylar, teslimat süresi, jeton, marka, sesler.
+- **v0.4**: ülkeler ve döviz ofisi, gerçek ilçe sınırlı harita, taksi filosu, özel okul.
 - **v0.3**: Capacitor ile iOS ve Android; AdMob ödüllü reklam; RevenueCat ile satın alma; bulut kayıt.
 - **v0.4**: online sıralama, canlı hat savaşı, parti ve belediye seçimi.
 

@@ -61,9 +61,72 @@ export interface BusModel {
   /** average km/h */
   speed: number;
   blurb: string;
+  /** sehir: ilçeler arası, yol: şehirlerarası */
+  cat: 'sehir' | 'yol';
+  /** fabrikadan teslim süresi (oyun günü) */
+  delivery: number;
+  /** ₺ / km enerji (elektrikli için) */
+  energyPerKm?: number;
 }
 
 export const BUS_MODELS: BusModel[] = [
+  {
+    id: 'midi',
+    name: 'Midibüs 27',
+    layout: 'şehir içi',
+    seats: 27,
+    comfort: 1,
+    price: 650_000,
+    fuelPerKm: 0.22,
+    breakdown: 0.006,
+    speed: 26,
+    blurb: 'Dar sokakların kralı. Ucuz, çevik, az yakar.',
+    cat: 'sehir',
+    delivery: 1,
+  },
+  {
+    id: 'solo',
+    name: 'Şehir Otobüsü 12 m',
+    layout: 'şehir içi',
+    seats: 80,
+    comfort: 2,
+    price: 2_400_000,
+    fuelPerKm: 0.38,
+    breakdown: 0.005,
+    speed: 24,
+    blurb: 'Ayakta yolcuyla 80 kişi. Kalabalık ilçelerde para basar.',
+    cat: 'sehir',
+    delivery: 1,
+  },
+  {
+    id: 'elektrik',
+    name: 'Elektrikli 12 m',
+    layout: 'şehir içi',
+    seats: 80,
+    comfort: 3,
+    price: 4_200_000,
+    fuelPerKm: 0,
+    energyPerKm: 4,
+    breakdown: 0.003,
+    speed: 25,
+    blurb: 'Sessiz, yakıt yok. Lüks ilçelerin yolcusu bayılır.',
+    cat: 'sehir',
+    delivery: 2,
+  },
+  {
+    id: 'koruklu',
+    name: 'Körüklü 18 m',
+    layout: 'şehir içi',
+    seats: 140,
+    comfort: 2,
+    price: 5_600_000,
+    fuelPerKm: 0.52,
+    breakdown: 0.006,
+    speed: 22,
+    blurb: 'Metrobüs gibi: dolu giderse en kârlısı.',
+    cat: 'sehir',
+    delivery: 2,
+  },
   {
     id: 'emektar',
     name: 'Emektar 46',
@@ -75,6 +138,8 @@ export const BUS_MODELS: BusModel[] = [
     breakdown: 0.03,
     speed: 75,
     blurb: 'İkinci el, yorgun ama çalışkan. Sık arıza yapar.',
+    cat: 'yol',
+    delivery: 1,
   },
   {
     id: 'yolcu',
@@ -87,6 +152,8 @@ export const BUS_MODELS: BusModel[] = [
     breakdown: 0.012,
     speed: 85,
     blurb: 'Klimalı, ekranlı, güvenilir. Filonun belkemiği.',
+    cat: 'yol',
+    delivery: 2,
   },
   {
     id: 'konfor',
@@ -99,6 +166,8 @@ export const BUS_MODELS: BusModel[] = [
     breakdown: 0.008,
     speed: 90,
     blurb: 'Geniş koltuk, USB, Wi-Fi. Yolcu daha pahalı bileti kabul eder.',
+    cat: 'yol',
+    delivery: 2,
   },
   {
     id: 'cift',
@@ -111,6 +180,8 @@ export const BUS_MODELS: BusModel[] = [
     breakdown: 0.01,
     speed: 85,
     blurb: 'Yoğun hatların kralı. Dolarsa çok kazandırır, dolmazsa yakıt yakar.',
+    cat: 'yol',
+    delivery: 3,
   },
   {
     id: 'vip',
@@ -123,6 +194,8 @@ export const BUS_MODELS: BusModel[] = [
     breakdown: 0.005,
     speed: 90,
     blurb: 'Yatar koltuk, kişisel ekran, hostes. Lüks yolcunun tercihi.',
+    cat: 'yol',
+    delivery: 3,
   },
 ];
 
@@ -212,3 +285,113 @@ export const TRANSFERS = [
 ];
 
 export const OPPONENTS = ['Kuzeyspor', 'Bozkır Gençlik', 'Ege Gücü', 'Toros FK', 'Liman Spor', 'Yayla SK', 'Demirspor Kulübü', 'Çınar Gençlik', 'Kartal Tepe SK', 'Sahil FK', 'Doğu Yıldızı', 'Ova Spor'];
+
+// ---------- İstanbul ilçeleri ----------
+
+export type Tier = 0 | 1 | 2 | 3;
+export const TIERS = [
+  { name: 'Ekonomik', fare: 0.85, terminal: 150_000, color: '#7d8597' },
+  { name: 'Orta', fare: 1, terminal: 250_000, color: '#3f9e74' },
+  { name: 'Premium', fare: 1.2, terminal: 400_000, color: '#4f7fd9' },
+  { name: 'Lüks', fare: 1.45, terminal: 650_000, color: '#b07de0' },
+];
+
+export interface District {
+  id: string;
+  name: string;
+  side: 'Avrupa' | 'Anadolu';
+  lon: number;
+  lat: number;
+  /** nüfus, bin kişi */
+  pop: number;
+  tier: Tier;
+}
+
+const D = (name: string, side: District['side'], lon: number, lat: number, pop: number, tier: Tier): District => ({
+  id: 'd-' + name.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü]/g, ''),
+  name,
+  side,
+  lon,
+  lat,
+  pop,
+  tier,
+});
+
+export const DISTRICTS: District[] = [
+  D('Esenyurt', 'Avrupa', 28.67, 41.03, 980, 0),
+  D('Beylikdüzü', 'Avrupa', 28.64, 40.99, 400, 1),
+  D('Küçükçekmece', 'Avrupa', 28.78, 41.0, 790, 1),
+  D('Başakşehir', 'Avrupa', 28.8, 41.09, 500, 1),
+  D('Bağcılar', 'Avrupa', 28.84, 41.04, 730, 0),
+  D('Bahçelievler', 'Avrupa', 28.86, 41.0, 580, 1),
+  D('Bakırköy', 'Avrupa', 28.87, 40.98, 220, 2),
+  D('Gaziosmanpaşa', 'Avrupa', 28.91, 41.07, 480, 0),
+  D('Eyüpsultan', 'Avrupa', 28.93, 41.05, 400, 1),
+  D('Fatih', 'Avrupa', 28.95, 41.01, 370, 1),
+  D('Beyoğlu', 'Avrupa', 28.98, 41.03, 220, 2),
+  D('Şişli', 'Avrupa', 28.99, 41.06, 270, 2),
+  D('Beşiktaş', 'Avrupa', 29.01, 41.045, 170, 3),
+  D('Sarıyer', 'Avrupa', 29.05, 41.17, 340, 3),
+  D('Arnavutköy', 'Avrupa', 28.74, 41.18, 330, 0),
+  D('Silivri', 'Avrupa', 28.25, 41.07, 220, 0),
+  D('Üsküdar', 'Anadolu', 29.02, 41.02, 520, 2),
+  D('Kadıköy', 'Anadolu', 29.03, 40.985, 480, 3),
+  D('Ataşehir', 'Anadolu', 29.12, 40.99, 420, 2),
+  D('Ümraniye', 'Anadolu', 29.12, 41.03, 720, 1),
+  D('Beykoz', 'Anadolu', 29.1, 41.13, 250, 2),
+  D('Maltepe', 'Anadolu', 29.13, 40.93, 520, 1),
+  D('Kartal', 'Anadolu', 29.19, 40.89, 480, 1),
+  D('Sancaktepe', 'Anadolu', 29.23, 41.0, 480, 0),
+  D('Pendik', 'Anadolu', 29.23, 40.875, 740, 0),
+  D('Sultanbeyli', 'Anadolu', 29.27, 40.96, 360, 0),
+  D('Tuzla', 'Anadolu', 29.3, 40.82, 290, 0),
+  D('Şile', 'Anadolu', 29.61, 41.17, 40, 1),
+];
+export const DISTRICT: Record<string, District> = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
+
+/** Kaba İstanbul kara şekli (lon, lat): Avrupa ve Anadolu yakaları. */
+export const IST_OUTLINE: [number, number][][] = [
+  [[28.0, 41.08], [28.25, 41.07], [28.58, 41.02], [28.8, 40.97], [28.98, 41.0], [29.0, 41.04], [29.05, 41.1], [29.06, 41.17], [29.1, 41.23], [29.0, 41.26], [28.68, 41.35], [28.3, 41.5], [28.0, 41.55]],
+  [[29.02, 41.0], [29.04, 40.98], [29.06, 40.95], [29.13, 40.91], [29.22, 40.87], [29.3, 40.81], [29.38, 40.84], [29.55, 40.93], [29.95, 41.0], [29.95, 41.15], [29.6, 41.19], [29.25, 41.23], [29.13, 41.22], [29.08, 41.14], [29.05, 41.06]],
+];
+
+export const IST_OTOGAR_COST = 3_000_000;
+
+// ---------- marka ----------
+
+export const BRAND_COLORS = ['#e63946', '#ff6a3d', '#f2b632', '#2a9d6f', '#2f6fde', '#7b4fd6', '#1d3557'];
+export const LOGOS = ['yildiz', 'simsek', 'kanat', 'dag', 'dalga', 'ok'] as const;
+export type LogoId = (typeof LOGOS)[number];
+
+// ---------- personel, müşteriler, piyasa ----------
+
+export const DRIVER_NAMES = ['Mehmet Usta', 'Ali Rıza', 'Hasan Kaptan', 'Cemil Abi', 'Yusuf Demir', 'Ramazan Kılıç', 'Erkan Usta', 'Sevgi Yıldız', 'Bülent Kara', 'Nuri Bey', 'Gökhan Aydın', 'Ayşe Toprak', 'Recep Yılmaz', 'Kadir Şahin', 'Zeynep Er', 'Osman Çelik'];
+
+export const CHARTER_CLIENTS = [
+  { client: 'Düğün konvoyu', text: 'Gelin alma için {n} otobüs, davul zurna dahil.' },
+  { client: 'Okul gezisi', text: '{n} otobüs öğrenci müze gezisine gidecek.' },
+  { client: 'Fabrika servisi', text: 'Vardiya servisi için {n} otobüs lazım.' },
+  { client: 'Taraftar grubu', text: 'Deplasman maçı için {n} otobüs, bayraklar asılacak.' },
+  { client: 'Tur şirketi', text: 'Turist kafilesi için {n} otobüs, rehber sizde.' },
+  { client: 'Dizi seti', text: 'Çekimler için {n} otobüs figüran taşıyacak.' },
+  { client: 'Kurumsal etkinlik', text: 'Şirket pikniği için {n} otobüs.' },
+  { client: 'Konser organizasyonu', text: 'Konser çıkışı için {n} otobüs ring yapacak.' },
+];
+
+export const STOCKS = [
+  { id: 'OTOGR', name: 'Otogar Yatırım', price: 42, vol: 0.03 },
+  { id: 'YAKIT', name: 'Anadolu Enerji', price: 118, vol: 0.025 },
+  { id: 'TEKNO', name: 'Boğaziçi Teknoloji', price: 260, vol: 0.04 },
+  { id: 'GIDA', name: 'Ova Gıda', price: 64, vol: 0.018 },
+  { id: 'MRBNK', name: 'Marmara Bank', price: 31, vol: 0.022 },
+];
+
+export const FUTURE_SECTORS = [
+  { title: 'Taksi filosu', cost: 40_000_000, text: 'Sarı taksi plakası al, ilçelere taksi durağı kur.' },
+  { title: 'Özel okul', cost: 90_000_000, text: 'Servislerini kendi okulun için çalıştır.' },
+  { title: 'Otomobil fabrikası', cost: 1_500_000_000, text: 'Kendi otobüsünü kendin üret, filoya maliyetine al.' },
+  { title: 'Üniversite', cost: 2_000_000_000, text: 'Kampüs aç, öğrenci ringleri senin hatların olsun.' },
+  { title: 'Liman ve deniz ihracatı', cost: 8_000_000_000, text: 'Konteyner gemisi, Ro-Ro ve ihracat hatları.' },
+  { title: 'Havayolu', cost: 15_000_000_000, text: 'Otobüsle başlayan hikâye gökyüzünde devam eder.' },
+  { title: 'Yat ve marina', cost: 3_000_000_000, text: 'Bodrum, Göcek, Kaş: lüks yat kiralama.' },
+];

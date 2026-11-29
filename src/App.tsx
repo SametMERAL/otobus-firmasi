@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CITY, START_CITIES } from './game/data';
-import { claimBonus, newGame, startBoost } from './game/engine';
+import { BRAND_COLORS, DISTRICTS, LogoId, LOGOS, TIERS } from './game/data';
+import { claimBonus, describeEvent, newGame, resolveEvent, resolveEventByAd, startBoost } from './game/engine';
 import { clock, mmss, signed, tlShort, weekday } from './game/format';
+import { isMuted, play, setMuted, unlockAudio } from './game/sfx';
 import { store, useGame } from './game/store';
-import { Icons } from './ui/common';
+import { BusArt, Icons, Jeton, Logo } from './ui/common';
 import { Fleet } from './ui/Fleet';
 import { Home } from './ui/Home';
 import { MapView } from './ui/MapView';
+import { Market } from './ui/Market';
 import { Routes } from './ui/Routes';
 import { Sectors } from './ui/Sectors';
 import { Shop } from './ui/Shop';
@@ -16,79 +18,158 @@ const TABS = [
   { id: 'map', label: 'Harita', icon: Icons.map },
   { id: 'routes', label: 'Hatlar', icon: Icons.route },
   { id: 'fleet', label: 'Filo', icon: Icons.bus },
+  { id: 'market', label: 'Piyasa', icon: Icons.market },
   { id: 'sectors', label: 'Yatırımlar', icon: Icons.sector },
-  { id: 'shop', label: 'Mağaza', icon: Icons.shop },
 ];
 
 export function App() {
   const g = useGame();
-  useEffect(() => store.run(), []);
+  useEffect(() => {
+    store.run();
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock);
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
   if (!g.state) return <Setup />;
   return <Game />;
 }
 
 function Setup() {
   const [name, setName] = useState('Yıldırım Turizm');
-  const [city, setCity] = useState('ist');
+  const [color, setColor] = useState(BRAND_COLORS[0]);
+  const [logo, setLogo] = useState<LogoId>('yildiz');
+  const [district, setDistrict] = useState('d-bağcılar');
+  const g = useGame();
+  const byTier = [3, 2, 1, 0].map((t) => ({ tier: t, list: DISTRICTS.filter((d) => d.tier === t) }));
   return (
-    <div className="setup">
-      <div className="setup-card">
-        <span className="eyebrow">Yazıhaneden holdinge</span>
-        <h1>
-          Otobüs <em>Firması</em>
-        </h1>
-        <p className="muted" style={{ margin: 0, fontSize: 17 }}>
-          Tek otobüs ve bir otogar yazıhanesiyle başla. Hat ruhsatı al, bilet fiyatını sen belirle, rakip firmalarla aynı yolda yarış.
-        </p>
-        <div className="field">
-          <label className="eyebrow" htmlFor="firm-name">
-            Firma adı
-          </label>
-          <input id="firm-name" value={name} maxLength={28} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="field">
-          <span className="eyebrow">Merkez otogar</span>
-          <div className="seg" role="group" aria-label="Başlangıç şehri">
-            {START_CITIES.map((c) => (
-              <button key={c} aria-pressed={city === c} onClick={() => setCity(c)}>
-                {CITY[c].name}
-              </button>
-            ))}
+    <div className="setup" style={{ ['--brand' as string]: color }}>
+      <div className="setup-grid">
+        <div className="stack">
+          <span className="eyebrow">Yazıhaneden holdinge</span>
+          <h1>
+            Otobüs <em style={{ color }}>Firması</em>
+          </h1>
+          <p className="muted" style={{ margin: 0, fontSize: 16 }}>
+            İstanbul'un bir ilçesinde ilk terminalini aç. İlçeler arası hatlarla büyü, otogara geç, Türkiye'ye yayıl.
+          </p>
+          {g.oldSave && <small className="bad">Bu sürümde oyun baştan tasarlandı; eski kaydın taşınamadı. Yeni firmanı kur!</small>}
+          <div className="brand-preview" style={{ borderColor: color }}>
+            <Logo logo={logo} color={color} size={48} />
+            <div>
+              <b style={{ fontFamily: 'var(--display)', fontSize: 24 }}>{name || 'Firma adı'}</b>
+              <small className="muted" style={{ display: 'block' }}>
+                Merkez: {DISTRICTS.find((d) => d.id === district)?.name} terminali
+              </small>
+            </div>
           </div>
+          <BusArt model="midi" color={color} />
         </div>
-        <button className="btn primary block" style={{ padding: 14, fontSize: 17 }} onClick={() => store.start(newGame(name, city))}>
-          Firmayı kur · 3 M ₺ sermaye
-        </button>
+        <div className="stack">
+          <div className="field">
+            <label className="eyebrow" htmlFor="firm-name">
+              Firma adı
+            </label>
+            <input id="firm-name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="field">
+            <span className="eyebrow">Firma rengi</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {BRAND_COLORS.map((c) => (
+                <button key={c} className="swatch" aria-label={`Renk ${c}`} aria-pressed={c === color} style={{ background: c }} onClick={() => setColor(c)} />
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span className="eyebrow">Logo</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {LOGOS.map((l) => (
+                <button key={l} className="logo-pick" aria-label={`Logo ${l}`} aria-pressed={l === logo} onClick={() => setLogo(l)}>
+                  <Logo logo={l} color={color} size={36} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span className="eyebrow">İlk terminalin (ücretsiz)</span>
+            <div className="district-pick">
+              {byTier.map(({ tier, list }) => (
+                <div key={tier} className="row wrap" style={{ gap: 6 }}>
+                  <small className="tier-label" style={{ color: TIERS[tier].color }}>
+                    {TIERS[tier].name}
+                  </small>
+                  {list.map((d) => (
+                    <button key={d.id} className="chip-btn" aria-pressed={d.id === district} onClick={() => setDistrict(d.id)}>
+                      {d.name}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <small className="muted">Lüks ilçede bilet pahalı ama yeni terminaller de pahalı. Ekonomik ilçede kalabalık çok, bilet ucuz.</small>
+          </div>
+          <button className="btn primary block" style={{ padding: 14, fontSize: 17 }} onClick={() => store.start(newGame(name, color, logo, district))}>
+            Firmayı kur · 1,5 M ₺ sermaye
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
+type Ad = { label: string; done: () => void } | null;
+
 function Game() {
   const g = useGame();
   const s = g.state!;
   const [tab, setTab] = useState('home');
-  const [ad, setAd] = useState<null | 'boost' | 'bonus'>(null);
+  const [ad, setAd] = useState<Ad>(null);
   const [settings, setSettings] = useState(false);
-  const now = Date.now();
-  const boosted = now < s.boostUntil;
+  const [muted, setMutedState] = useState(isMuted());
+  const ms = Date.now();
+  const boosted = ms < s.boostUntil;
+  const watchAd = (label: string, done: () => void) => setAd({ label, done });
+  const boost = () => watchAd('10 dakika 2x hız', () => store.act((st) => startBoost(st, Date.now(), 10), '2x hız açıldı'));
+  const bonus = () => watchAd('Patron bonusu', () => store.act((st) => claimBonus(st, Date.now())));
+  const go = (t: string) => {
+    play('tap');
+    setTab(t);
+  };
 
   return (
-    <div className="app">
+    <div className="app" style={{ ['--brand' as string]: s.color }}>
       <header className="top">
+        <Logo logo={s.logo} color={s.color} size={34} />
         <div className="brand">
           <span className="eyebrow">
             Gün {s.day} · {weekday(s.day)} · {clock(s.hour)}
           </span>
           <h1>{s.firm}</h1>
         </div>
-        <button className={`chip ${boosted ? 'hot' : ''}`} onClick={() => !boosted && setAd('boost')}>
-          {boosted ? `2x · ${mmss(s.boostUntil - now)}` : '1x hız'}
+        <button className={`chip ${boosted ? 'hot' : ''}`} onClick={() => !boosted && boost()}>
+          {boosted ? `2x · ${mmss(s.boostUntil - ms)}` : '1x'}
+        </button>
+        <button className="chip" onClick={() => go('shop')} aria-label="Mağaza">
+          <Jeton n={s.jeton} />
         </button>
         <div className="kasa">
           <span className="eyebrow">Kasa</span>
           <strong className={s.money < 0 ? 'bad' : ''}>{tlShort(s.money)}</strong>
+          {g.flow.amount > 0 && (
+            <span key={g.flow.id} className="flow">
+              +{tlShort(g.flow.amount)}
+            </span>
+          )}
         </div>
+        <button
+          className="icon-btn"
+          aria-label={muted ? 'Sesi aç' : 'Sesi kapat'}
+          onClick={() => {
+            setMuted(!muted);
+            setMutedState(!muted);
+          }}
+        >
+          {muted ? Icons.mute : Icons.sound}
+        </button>
         <button className="icon-btn" aria-label="Ayarlar" onClick={() => setSettings(true)}>
           {Icons.gear}
         </button>
@@ -96,30 +177,65 @@ function Game() {
 
       <main className="main">
         <div className="rotate-hint" role="note">
-          ⟳ Otobüs Firması yatay oynanır. En iyi deneyim için telefonunu yan çevir.
+          ⟳ Otobüs Firması yatay oynanır. Telefonunu yan çevir.
         </div>
-        {tab === 'home' && <Home go={setTab} onAd={setAd} />}
-        {tab === 'map' && <MapView go={setTab} />}
-        {tab === 'routes' && <Routes go={setTab} />}
-        {tab === 'fleet' && <Fleet />}
+        {tab === 'home' && <Home go={go} watchAd={watchAd} onBoost={boost} onBonus={bonus} />}
+        {tab === 'map' && <MapView go={go} />}
+        {tab === 'routes' && <Routes go={go} />}
+        {tab === 'fleet' && <Fleet watchAd={watchAd} />}
+        {tab === 'market' && <Market />}
         {tab === 'sectors' && <Sectors />}
-        {tab === 'shop' && <Shop onAd={setAd} />}
+        {tab === 'shop' && <Shop onAd={boost} />}
       </main>
 
       <nav className="nav" aria-label="Bölümler">
         {TABS.map((t) => (
-          <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
             {t.icon}
             {t.label}
-            {t.id === 'fleet' && s.buses.some((b) => !b.routeId) && s.routes.length > 0 && <span className="badge-dot" />}
+            {t.id === 'home' && s.offers.length > 0 && <span className="badge-dot" />}
+            {t.id === 'fleet' && s.buses.some((b) => b.delivered && !b.routeId && !b.charterId) && s.routes.length > 0 && <span className="badge-dot" />}
           </button>
         ))}
       </nav>
 
       {g.toast && <div className={`toast ${g.toast.tone}`}>{g.toast.text}</div>}
       {g.offline && <OfflineModal />}
-      {ad && <AdModal kind={ad} onClose={() => setAd(null)} />}
+      {!g.offline && s.event && !ad && <EventModal onAd={watchAd} />}
+      {ad && <AdModal label={ad.label} onDone={ad.done} onClose={() => setAd(null)} />}
       {settings && <SettingsModal onClose={() => setSettings(false)} />}
+    </div>
+  );
+}
+
+function EventModal({ onAd }: { onAd: (label: string, done: () => void) => void }) {
+  const s = useGame().state!;
+  const e = s.event!;
+  const v = describeEvent(s, e);
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ev-title">
+      <div className="modal">
+        <span className="eyebrow">Telsizden haber var</span>
+        <h2 id="ev-title" style={{ fontSize: 28 }}>
+          {v.title}
+        </h2>
+        <p style={{ margin: 0, fontSize: 16 }}>{v.text}</p>
+        <div className="stack" style={{ gap: 8 }}>
+          {v.options.map((o, i) => (
+            <button
+              key={o.label}
+              className={`btn block ${i === 0 ? 'primary' : ''}`}
+              disabled={o.disabled}
+              onClick={() => {
+                if (o.ad) onAd('Muayene sponsoru', () => store.act((st) => resolveEventByAd(st)));
+                else store.act((st) => resolveEvent(st, i));
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -128,7 +244,6 @@ function OfflineModal() {
   const g = useGame();
   const o = g.offline!;
   const mins = Math.round(o.awaySec / 60);
-  const counted = Math.round(o.countedSec / 60);
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="off-title">
       <div className="modal">
@@ -137,8 +252,7 @@ function OfflineModal() {
           {mins >= 60 ? `${Math.floor(mins / 60)} sa ${mins % 60} dk` : `${mins} dk`} yoktun
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Muavinler çalışmaya devam etti. Kapalıyken en fazla 30 dakika, %50 verimle işlenir
-          {o.awaySec > o.countedSec ? ` (sayılan: ${counted} dk)` : ''}.
+          Şoförler çalışmaya devam etti. Kapalıyken en fazla 30 dakika, %50 verimle işlenir.
         </p>
         <div className="stats">
           <div className="stat">
@@ -158,8 +272,14 @@ function OfflineModal() {
             <b>{o.days}</b>
           </div>
         </div>
-        <button className="btn primary block" onClick={() => store.dismissOffline()}>
-          Tamam
+        <button
+          className="btn primary block"
+          onClick={() => {
+            play('cash');
+            store.dismissOffline();
+          }}
+        >
+          Kasaya al
         </button>
         <small className="muted">Gece Seferi paketiyle 8 saatin tamamı tam verimle işlenir (mağaza sürümünde).</small>
       </div>
@@ -167,35 +287,35 @@ function OfflineModal() {
   );
 }
 
-function AdModal({ kind, onClose }: { kind: 'boost' | 'bonus'; onClose: () => void }) {
+function AdModal({ label, onDone, onClose }: { label: string; onDone: () => void; onClose: () => void }) {
   const [left, setLeft] = useState(3);
   useEffect(() => {
     if (left <= 0) return;
     const t = window.setTimeout(() => setLeft((x) => x - 1), 1000);
     return () => window.clearTimeout(t);
   }, [left]);
-  const finish = () => {
-    if (kind === 'boost') {
-      store.act((s) => startBoost(s, Date.now(), 10), '2x hız 10 dakika açık');
-    } else {
-      store.act((s) => claimBonus(s, Date.now()), 'Bonus kasada');
-    }
-    onClose();
-  };
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Reklam">
       <div className="modal">
         <span className="eyebrow">Ödüllü reklam · prototip</span>
         <div className="ad-fake">{left > 0 ? `Reklam ${left}…` : 'Reklam bitti'}</div>
         <p className="muted" style={{ margin: 0 }}>
-          Gerçek sürümde burada reklam ağı videosu oynar. Ödül sadece reklam bitince verilir.
+          Ödül: <b>{label}</b>. Gerçek sürümde burada reklam ağı videosu oynar.
         </p>
         <div className="row">
           <button className="btn ghost" onClick={onClose}>
             Vazgeç
           </button>
-          <button className="btn primary" style={{ flex: 1 }} disabled={left > 0} onClick={finish}>
-            {kind === 'boost' ? '2x hızı al' : 'Bonusu al'}
+          <button
+            className="btn primary"
+            style={{ flex: 1 }}
+            disabled={left > 0}
+            onClick={() => {
+              onDone();
+              onClose();
+            }}
+          >
+            Ödülü al
           </button>
         </div>
       </div>
@@ -212,7 +332,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           Ayarlar
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Oyun bu cihazda kaydedilir. Prototip sürüm 0.2.
+          Oyun bu cihazda kaydedilir. Prototip sürüm 0.3.
         </p>
         {!confirm ? (
           <button className="btn danger" onClick={() => setConfirm(true)}>

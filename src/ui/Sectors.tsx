@@ -2,8 +2,8 @@ import { ReactNode, useState } from 'react';
 import {
   BANK_BRANCH,
   BANK_LICENSE,
-  CITY,
   CLUB_COST,
+  FUTURE_SECTORS,
   KARGO_BRANCH,
   KARGO_SETUP,
   LEAGUES,
@@ -25,6 +25,8 @@ import {
   fuelDiscount,
   hireManager,
   kargoBranchDaily,
+  node,
+  nodeName,
   openBank,
   openBankBranch,
   openKargo,
@@ -115,9 +117,22 @@ export function Sectors() {
               <b>Mola tesisleri</b>
               <span className="tag">{s.routes.filter((r) => r.tesis).length} tesis</span>
             </span>
-            <small className="muted">Hatlar ekranından hat başına kurulur · {tlShort(TESIS_COST)}</small>
+            <small className="muted">Şehirlerarası hatlarda, Hatlar ekranından kurulur · {tlShort(TESIS_COST)}</small>
           </span>
         </div>
+        {FUTURE_SECTORS.map((f) => (
+          <div className="panel sector-card locked" key={f.title}>
+            <SectorIcon id="parti" />
+            <span className="sector-body">
+              <span className="spread">
+                <b>{f.title}</b>
+                <span className="tag">Yakında</span>
+              </span>
+              <small className="muted">{f.text}</small>
+              <span className="cost">Kuruluş · {tlShort(f.cost)}</span>
+            </span>
+          </div>
+        ))}
         <div className="panel sector-card locked">
           <SectorIcon id="parti" />
           <span className="sector-body">
@@ -224,7 +239,7 @@ function StationSheet() {
             <div className="chips">
               {s.stations.map((x) => (
                 <button key={x.id} className="btn sm" aria-pressed={x.id === st.id} onClick={() => setSel(x.id)}>
-                  {CITY[x.city].name}
+                  {nodeName(x.city)}
                 </button>
               ))}
             </div>
@@ -266,9 +281,9 @@ function StationSheet() {
         <div className="city-list">
           {free.map((c) => (
             <button key={c} className="city-opt" disabled={s.money < STATION_COST} onClick={() => store.act((x) => buyStation(x, c), 'İstasyon açıldı')}>
-              <span style={{ fontWeight: 700 }}>{CITY[c].name}</span>
+              <span style={{ fontWeight: 700 }}>{nodeName(c)}</span>
               <span className="num">{tlShort(STATION_COST)}</span>
-              <small>Günlük ≈ {tlShort(20_000 + CITY[c].pop * 8_000)}</small>
+              <small>Günlük ≈ {tlShort(20_000 + node(c).popM * 8_000)}</small>
             </button>
           ))}
         </div>
@@ -343,7 +358,7 @@ function BankSheet() {
         </div>
       </div>
       <BranchList
-        cities={[...s.offices, ...Object.keys(CITY).filter((c) => !s.offices.includes(c))]}
+        cities={s.offices}
         owned={s.bank.branches}
         cost={BANK_BRANCH}
         daily={(c) => bankBranchDaily(s, c)}
@@ -375,7 +390,7 @@ function BranchList({
           const has = owned.includes(c);
           return (
             <button key={c} className="city-opt" disabled={has || s.money < cost} onClick={() => onOpen(c)}>
-              <span style={{ fontWeight: 700 }}>{CITY[c].name}</span>
+              <span style={{ fontWeight: 700 }}>{nodeName(c)}</span>
               <span className={has ? 'good' : 'num'}>{has ? '✓' : tlShort(cost)}</span>
               <small>Günlük ≈ {tlShort(daily(c))}</small>
             </button>
@@ -400,7 +415,7 @@ function ClubSheet() {
         <div className="seg" role="group" aria-label="Kulüp şehri">
           {s.offices.map((o) => (
             <button key={o} aria-pressed={city === o} onClick={() => setCity(o)}>
-              {CITY[o].name}
+              {nodeName(o)}
             </button>
           ))}
         </div>
