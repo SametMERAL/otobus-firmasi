@@ -1,6 +1,12 @@
-import { STOCKS } from '../game/data';
+import { useState } from 'react';
+import { COUNTRY, STOCKS } from '../game/data';
 import {
   buyGold,
+  curOf,
+  exchange,
+  exchangeQuote,
+  liveRate,
+  walletOf,
   buyStock,
   creditLimit,
   debt,
@@ -27,6 +33,7 @@ export function Market() {
 
   return (
     <div className="stack">
+      <FxOffice />
       <div className="grid">
         <section className="panel stack">
           <div className="panel-head" style={{ marginBottom: 0 }}>
@@ -166,5 +173,107 @@ export function Market() {
         <small className="muted">"Al %10" kasanın onda biriyle o hisseden alır. Şirketler hayalidir.</small>
       </section>
     </div>
+  );
+}
+
+function FxOffice() {
+  const s = useGame().state!;
+  const all = ['tr', ...s.countries];
+  const [from, setFrom] = useState('tr');
+  const [to, setTo] = useState(s.countries[0] ?? 'tr');
+  const [pctSel, setPct] = useState(0.25);
+  if (!s.countries.length)
+    return (
+      <section className="panel">
+        <div className="panel-head" style={{ marginBottom: 4 }}>
+          <h2>Döviz ofisi</h2>
+          <span className="tag">Kapalı</span>
+        </div>
+        <small className="muted">Yurt dışında ilk ofisini açınca (Harita → + Ülkeler) her ülkenin ayrı kasası olur, buradan günün kuruyla para aktarırsın.</small>
+      </section>
+    );
+  const toSafe = to === from ? all.find((x) => x !== from)! : to;
+  const amount = walletOf(s, from) * pctSel;
+  const quote = exchangeQuote(s, from, toSafe, amount);
+  const name = (c: string) => (c === 'tr' ? 'Türkiye' : COUNTRY[c].name);
+  const rateOf = (c: string) => {
+    const code = COUNTRY[c].code;
+    const h = s.rates[code].hist;
+    return { r: liveRate(s, c), h, ch: h.length > 1 ? h[h.length - 1] / h[h.length - 2] - 1 : 0 };
+  };
+  return (
+    <section className="panel stack">
+      <div className="panel-head" style={{ marginBottom: 0 }}>
+        <h2>Döviz ofisi</h2>
+        <small className="muted">Holding kasaları arası transfer · makas %0,5</small>
+      </div>
+      <div className="wallets">
+        {all.map((c) => {
+          const cur = curOf(c);
+          const fx = c === 'tr' ? null : rateOf(c);
+          return (
+            <div className="wallet" key={c}>
+              <span className="eyebrow">{name(c)}</span>
+              <b className={`num ${walletOf(s, c) < 0 ? 'bad' : ''}`}>{tlShort(walletOf(s, c), cur)}</b>
+              {fx ? (
+                <span className="row" style={{ gap: 6 }}>
+                  <small className="muted">
+                    1 {cur} = {fx.r.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                  </small>
+                  <small className={fx.ch >= 0 ? 'good' : 'bad'}>
+                    {fx.ch >= 0 ? '▲' : '▼'}%{Math.abs(fx.ch * 100).toFixed(1)}
+                  </small>
+                  <Spark values={fx.h} w={60} h={20} />
+                </span>
+              ) : (
+                <small className="muted">Ana kasa</small>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="fx-row">
+        <label className="field">
+          <span className="eyebrow">Gönder</span>
+          <select id="fx-from" className="city-pick" value={from} onChange={(e) => setFrom(e.target.value)}>
+            {all.map((c) => (
+              <option key={c} value={c}>
+                {name(c)} · {curOf(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="icon-btn" aria-label="Yönü değiştir" onClick={() => { setFrom(toSafe); setTo(from); }}>
+          ⇄
+        </button>
+        <label className="field">
+          <span className="eyebrow">Al</span>
+          <select id="fx-to" className="city-pick" value={toSafe} onChange={(e) => setTo(e.target.value)}>
+            {all
+              .filter((c) => c !== from)
+              .map((c) => (
+                <option key={c} value={c}>
+                  {name(c)} · {curOf(c)}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {[0.1, 0.25, 0.5, 1].map((p) => (
+          <button key={p} className="btn sm" aria-pressed={pctSel === p} onClick={() => setPct(p)}>
+            %{p * 100}
+          </button>
+        ))}
+      </div>
+      <div className="spread">
+        <span className="num">
+          {tlShort(amount, curOf(from))} → <b className="good">{tlShort(quote, curOf(toSafe))}</b>
+        </span>
+        <button className="btn primary" disabled={amount <= 0} onClick={() => store.act((st) => exchange(st, from, toSafe, amount), 'Transfer tamam')}>
+          Aktar
+        </button>
+      </div>
+    </section>
   );
 }

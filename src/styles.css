@@ -1141,3 +1141,33 @@ button.sector-card:hover {
     display: none;
   }
 }
+
+/* ---------- v0.4 döviz ---------- */
+.wallets {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+.wallet {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.wallet b {
+  font-family: var(--display);
+  font-size: 20px;
+}
+.fx-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+.row .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { BUS_MODELS, MODEL } from '../game/data';
+import { BUS_MODELS, COUNTRY, MODEL } from '../game/data';
 import {
   assignBus,
+  baseRate,
   busPrice,
+  canPay,
+  curOf,
   busValue,
   buyBus,
   driverShortage,
@@ -23,6 +26,7 @@ export function Fleet({ watchAd }: { watchAd: (label: string, done: () => void) 
   const s = useGame().state!;
   const [cat, setCat] = useState<'sehir' | 'yol'>('sehir');
   const [discount, setDiscount] = useState<Record<string, boolean>>({});
+  const [where, setWhere] = useState('tr');
   const running = runningIds(s);
   const shortage = driverShortage(s);
   const t = now(s);
@@ -38,7 +42,7 @@ export function Fleet({ watchAd }: { watchAd: (label: string, done: () => void) 
           </div>
           {s.buses.map((b) => {
             const m = MODEL[b.model];
-            const routes = s.routes.filter((r) => (r.kind === 'ic') === (m.cat === 'sehir'));
+            const routes = s.routes.filter((r) => (r.kind === 'ic') === (m.cat === 'sehir') && r.country === b.country);
             let status: { text: string; tone: string };
             if (!b.delivered) status = { text: `Fabrikada · ${Math.max(1, Math.ceil((b.readyAt - t) / 24))} gün`, tone: 'accent' };
             else if (b.charterId) status = { text: 'Kirada', tone: 'good' };
@@ -52,6 +56,7 @@ export function Fleet({ watchAd }: { watchAd: (label: string, done: () => void) 
                   <div className="row" style={{ gap: 6 }}>
                     <b>{m.name}</b>
                     <span className={`tag ${status.tone}`}>{status.text}</span>
+                    {b.country !== 'tr' && <span className="tag">{COUNTRY[b.country].name}</span>}
                   </div>
                   <small className="muted">
                     {b.trips} sefer · değeri {tlShort(busValue(b))}
@@ -143,11 +148,36 @@ export function Fleet({ watchAd }: { watchAd: (label: string, done: () => void) 
           </button>
         </div>
       </div>
+      {s.countries.length > 0 && (
+        <div className="row wrap" style={{ gap: 8 }}>
+          <span className="eyebrow">Teslimat yeri</span>
+          <div className="seg" role="group" aria-label="Teslimat yeri">
+            <button aria-pressed={where === 'tr'} onClick={() => setWhere('tr')}>
+              Türkiye · ₺
+            </button>
+            {s.countries.map((c) => (
+              <button
+                key={c}
+                aria-pressed={where === c}
+                onClick={() => {
+                  setWhere(c);
+                  setCat('yol');
+                }}
+              >
+                {COUNTRY[c].name} · {COUNTRY[c].cur}
+              </button>
+            ))}
+          </div>
+          {where !== 'tr' && <small className="muted">Kasa: {tlShort(s.wallets[where] ?? 0, curOf(where))}</small>}
+        </div>
+      )}
       {cat === 'yol' && !otogar && <small className="muted">Şehirlerarası otobüsler İstanbul Otogarı açılınca işe yarar. Yine de şimdiden alabilirsin.</small>}
       <div className="grid">
-        {BUS_MODELS.filter((m) => m.cat === cat).map((m) => {
+        {BUS_MODELS.filter((m) => m.cat === cat && (where === 'tr' || m.cat === 'yol')).map((m) => {
           const disc = !!discount[m.id];
           const price = busPrice(m.id, disc);
+          const cur = curOf(where);
+          const shown = tlShort(price / baseRate(where), cur);
           return (
             <article className="panel model-card" key={m.id}>
               <BusArt model={m.id} color={s.color} />
@@ -177,13 +207,13 @@ export function Fleet({ watchAd }: { watchAd: (label: string, done: () => void) 
               )}
               <button
                 className="btn primary block"
-                disabled={s.money < price}
+                disabled={!canPay(s, where, price)}
                 onClick={() => {
-                  store.act((st) => buyBus(st, m.id, disc), `${m.name} sipariş edildi`);
+                  store.act((st) => buyBus(st, m.id, disc, where), `${m.name} sipariş edildi`);
                   setDiscount((d) => ({ ...d, [m.id]: false }));
                 }}
               >
-                Satın al · {tlShort(price)}
+                Satın al · {shown}
                 {disc ? ' (indirimli)' : ''}
               </button>
             </article>

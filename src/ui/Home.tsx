@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MODEL } from '../game/data';
+import { COUNTRY, MODEL } from '../game/data';
 import {
   acceptOffer,
   adBoostOffer,
@@ -74,6 +74,15 @@ export function Home({ go, watchAd, onBoost, onBonus }: { go: (t: string) => voi
               <b className={debt(s) ? 'bad' : ''}>{debt(s) ? tlShort(debt(s)) : '—'}</b>
             </div>
           </div>
+          {s.countries.length > 0 && (
+            <div className="row wrap" style={{ gap: 8 }}>
+              {s.countries.map((c) => (
+                <span key={c} className="chip">
+                  {COUNTRY[c].name} {tlShort(s.wallets[c] ?? 0, COUNTRY[c].cur)}
+                </span>
+              ))}
+            </div>
+          )}
           <NetChart />
         </section>
 

@@ -395,3 +395,111 @@ export const FUTURE_SECTORS = [
   { title: 'Havayolu', cost: 15_000_000_000, text: 'Otobüsle başlayan hikâye gökyüzünde devam eder.' },
   { title: 'Yat ve marina', cost: 3_000_000_000, text: 'Bodrum, Göcek, Kaş: lüks yat kiralama.' },
 ];
+
+// ---------- ülkeler ----------
+
+export interface ForeignCity {
+  id: string;
+  name: string;
+  lon: number;
+  lat: number;
+  pop: number;
+}
+
+export interface Country {
+  id: string;
+  name: string;
+  /** para birimi sembolü ve kodu */
+  cur: string;
+  code: string;
+  /** başlangıç kuru: 1 birim kaç ₺ */
+  base: number;
+  /** ülke ofisi kuruluş bedeli (₺, Türkiye kasasından) */
+  openCost: number;
+  /** yurt içi bilet çarpanı (alım gücü) */
+  fareMul: number;
+  /** İstanbul'dan gurbetçi hattı talep çarpanı */
+  gurbet: number;
+  blurb: string;
+  cities: ForeignCity[];
+  outline: [number, number][][];
+}
+
+const FC = (cc: string, name: string, lon: number, lat: number, pop: number): ForeignCity => ({
+  id: `${cc}-${name.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü]/g, '')}`,
+  name,
+  lon,
+  lat,
+  pop,
+});
+
+export const COUNTRIES: Country[] = [
+  {
+    id: 'bg',
+    name: 'Bulgaristan',
+    cur: '€',
+    code: 'EUR',
+    base: 55.6,
+    openCost: 20_000_000,
+    fareMul: 1.3,
+    gurbet: 1.4,
+    blurb: 'Kapıkule\'nin hemen ötesi. Sofya ve Karadeniz kıyısı, euro ile.',
+    cities: [FC('bg', 'Sofya', 23.32, 42.7, 1.3), FC('bg', 'Filibe', 24.75, 42.14, 0.35), FC('bg', 'Varna', 27.91, 43.21, 0.34), FC('bg', 'Burgaz', 27.47, 42.5, 0.2)],
+    outline: [[[22.4, 44.0], [22.9, 43.8], [24.4, 43.7], [25.6, 43.6], [27.0, 44.1], [28.6, 43.7], [27.9, 43.0], [27.6, 42.4], [28.0, 42.0], [27.0, 42.1], [26.1, 41.7], [25.3, 41.2], [24.0, 41.5], [22.9, 41.3], [22.4, 42.3], [23.0, 43.1]]],
+  },
+  {
+    id: 'ge',
+    name: 'Gürcistan',
+    cur: '₾',
+    code: 'GEL',
+    base: 18.6,
+    openCost: 12_000_000,
+    fareMul: 0.8,
+    gurbet: 1.1,
+    blurb: 'Sarp\'tan Batum\'a, Tiflis\'e. Karadeniz turizmi ve ticaret yolu.',
+    cities: [FC('ge', 'Tiflis', 44.79, 41.72, 1.2), FC('ge', 'Batum', 41.64, 41.65, 0.17), FC('ge', 'Kutaisi', 42.7, 42.27, 0.13), FC('ge', 'Rustavi', 45.0, 41.55, 0.13)],
+    outline: [[[40.0, 43.4], [42.5, 43.2], [44.0, 42.7], [45.7, 42.5], [46.6, 41.8], [46.0, 41.2], [45.0, 41.3], [43.4, 41.1], [42.5, 41.5], [41.5, 41.5], [41.7, 42.0], [41.5, 42.6]]],
+  },
+  {
+    id: 'az',
+    name: 'Azerbaycan',
+    cur: '₼',
+    code: 'AZN',
+    base: 29.8,
+    openCost: 18_000_000,
+    fareMul: 0.9,
+    gurbet: 1.2,
+    blurb: 'İki devlet, tek millet. Bakü\'de petrol parası, Nahçıvan\'da kardeş hattı.',
+    cities: [FC('az', 'Bakü', 49.87, 40.41, 2.3), FC('az', 'Gence', 46.36, 40.68, 0.34), FC('az', 'Sumgayıt', 49.67, 40.59, 0.35), FC('az', 'Şeki', 47.17, 41.19, 0.07), FC('az', 'Nahçıvan', 45.41, 39.21, 0.1)],
+    outline: [
+      [[45.0, 41.3], [46.5, 41.9], [47.8, 41.2], [48.6, 41.8], [49.5, 40.9], [50.4, 40.3], [49.5, 40.0], [49.0, 39.2], [48.3, 38.4], [48.0, 39.0], [46.5, 38.9], [46.5, 39.6], [45.6, 40.2], [45.5, 41.0]],
+      [[44.8, 39.7], [45.9, 39.3], [46.1, 38.85], [45.4, 38.9], [44.8, 39.4]],
+    ],
+  },
+  {
+    id: 'de',
+    name: 'Almanya',
+    cur: '€',
+    code: 'EUR',
+    base: 55.6,
+    openCost: 60_000_000,
+    fareMul: 2.2,
+    gurbet: 3,
+    blurb: '3 milyon gurbetçi! İstanbul–Köln hattı yazın taşar. Bilet euro ile.',
+    cities: [
+      FC('de', 'Berlin', 13.4, 52.52, 3.7),
+      FC('de', 'Hamburg', 9.99, 53.55, 1.9),
+      FC('de', 'Münih', 11.58, 48.14, 1.5),
+      FC('de', 'Köln', 6.96, 50.94, 1.1),
+      FC('de', 'Frankfurt', 8.68, 50.11, 0.77),
+      FC('de', 'Stuttgart', 9.18, 48.78, 0.63),
+      FC('de', 'Düsseldorf', 6.77, 51.23, 0.62),
+      FC('de', 'Dortmund', 7.47, 51.51, 0.59),
+    ],
+    outline: [[[6.1, 50.1], [6.0, 51.8], [7.0, 52.3], [7.0, 53.3], [8.6, 53.9], [8.9, 54.9], [9.9, 54.8], [11.0, 54.0], [13.0, 54.5], [14.2, 53.9], [14.6, 52.6], [14.9, 51.0], [14.3, 50.9], [12.5, 50.4], [12.1, 50.3], [13.8, 48.8], [13.0, 47.6], [10.5, 47.5], [9.6, 47.6], [7.6, 47.6], [7.6, 48.1], [8.2, 49.0], [6.4, 49.2]]],
+  },
+];
+export const COUNTRY: Record<string, Country> = Object.fromEntries(COUNTRIES.map((c) => [c.id, c]));
+export const FOREIGN_CITY: Record<string, ForeignCity & { country: string }> = Object.fromEntries(
+  COUNTRIES.flatMap((c) => c.cities.map((x) => [x.id, { ...x, country: c.id }])),
+);

@@ -1,6 +1,8 @@
-import { IKRAM } from '../game/data';
+import { COUNTRY, IKRAM } from '../game/data';
 import {
   assignIdleTo,
+  baseRate,
+  curOf,
   buildTesis,
   busesOn,
   nodeName,
@@ -33,8 +35,9 @@ export function Routes({ go }: { go: (t: string) => void }) {
     );
   }
   const groups = [
-    { kind: 'ic' as const, title: 'İlçe hatları' },
-    { kind: 'yol' as const, title: 'Şehirlerarası' },
+    { key: 'ic', title: 'İlçe hatları', match: (r: (typeof s.routes)[number]) => r.kind === 'ic' },
+    { key: 'yol', title: 'Şehirlerarası', match: (r: (typeof s.routes)[number]) => r.kind === 'yol' && r.country === 'tr' },
+    ...s.countries.map((c) => ({ key: c, title: `${COUNTRY[c].name} · gelir ${COUNTRY[c].cur} kasasına`, match: (r: (typeof s.routes)[number]) => r.country === c })),
   ];
 
   return (
@@ -44,10 +47,10 @@ export function Routes({ go }: { go: (t: string) => void }) {
         <span className={`tag ${idle ? 'accent' : ''}`}>{idle} otobüs garajda</span>
       </div>
       {groups.map((gr) => {
-        const list = s.routes.filter((r) => r.kind === gr.kind);
+        const list = s.routes.filter(gr.match);
         if (!list.length) return null;
         return (
-          <div className="stack" key={gr.kind}>
+          <div className="stack" key={gr.key}>
             <span className="eyebrow">{gr.title}</span>
             <div className="grid">
               {list.map((r) => {
@@ -56,11 +59,15 @@ export function Routes({ go }: { go: (t: string) => void }) {
                 const working = busesOn(s, r.id).filter((b) => running.has(b.id)).length;
                 const y = r.yesterday;
                 const net = y.revenue - y.cost;
+                const cur = curOf(r.country);
+                const rt = baseRate(r.country);
+                const money = (v: number) => (r.country === 'tr' ? tl(v) : tlShort(v / rt, cur));
                 return (
                   <article className="panel stack route-card" key={r.id}>
                     <div className="spread">
                       <div style={{ minWidth: 0 }}>
                         <span className="eyebrow">
+                          {r.intl ? 'Gurbetçi hattı · ' : ''}
                           {r.dist} km · {r.rivals.map((x) => x.name).join(', ') || 'rakipsiz'}
                         </span>
                         <h3>
@@ -83,19 +90,19 @@ export function Routes({ go }: { go: (t: string) => void }) {
                       </div>
                       <div className="stat">
                         <span className="eyebrow">Dün net</span>
-                        <b className={net >= 0 ? 'good' : 'bad'}>{y.trips ? signed(net) : '—'}</b>
+                        <b className={net >= 0 ? 'good' : 'bad'}>{y.trips ? signed(net / rt, cur) : '—'}</b>
                       </div>
                     </div>
                     <div className="spread">
                       <div>
                         <div className="eyebrow">Bilet</div>
-                        <small className="muted">Piyasa {tl(mk.fair)}</small>
+                        <small className="muted">Piyasa {money(mk.fair)}</small>
                       </div>
                       <div className="price-ctl">
                         <button className="btn sm" aria-label="Bileti ucuzlat" onClick={() => store.act((st) => setPrice(st, r.id, r.priceMul - 0.05))}>
                           −
                         </button>
-                        <b>{tl(mk.price)}</b>
+                        <b>{money(mk.price)}</b>
                         <button className="btn sm" aria-label="Bileti pahalılaştır" onClick={() => store.act((st) => setPrice(st, r.id, r.priceMul + 0.05))}>
                           +
                         </button>

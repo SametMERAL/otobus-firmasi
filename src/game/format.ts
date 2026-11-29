@@ -5,21 +5,25 @@ export function tl(n: number) {
   return `${tr.format(Math.round(n))} ₺`;
 }
 
-/** 12,5 M ₺ · 1,2 Mr ₺ */
-export function tlShort(n: number) {
+/** 12,5 M ₺ · 1,2 Mr ₺ · 3,4 B € */
+export function tlShort(n: number, sym = '₺') {
   const sign = n < 0 ? '−' : '';
   const a = Math.abs(n);
-  const f = (v: number, unit: string) =>
-    `${sign}${v.toLocaleString('tr-TR', { maximumFractionDigits: v < 10 ? 2 : 1 })} ${unit}₺`;
+  const f = (v: number, unit: string) => `${sign}${v.toLocaleString('tr-TR', { maximumFractionDigits: v < 10 ? 2 : 1 })} ${unit}${sym}`;
   if (a >= 1e12) return f(a / 1e12, 'Trilyon ');
   if (a >= 1e9) return f(a / 1e9, 'Mr ');
   if (a >= 1e6) return f(a / 1e6, 'M ');
   if (a >= 1e4) return f(a / 1e3, 'B ');
-  return `${sign}${tr.format(Math.round(a))} ₺`;
+  return `${sign}${tr.format(Math.round(a))} ${sym}`;
 }
 
-export function signed(n: number) {
-  return (n >= 0 ? '+' : '') + tlShort(n);
+/** Ülkenin yerel parasıyla: ₺ karşılığı tutarı çevirip yazar. */
+export function local(tlAmount: number, cur: string, rate: number) {
+  return tlShort(tlAmount / rate, cur);
+}
+
+export function signed(n: number, sym = '₺') {
+  return (n >= 0 ? '+' : '') + tlShort(n, sym);
 }
 
 export function pct(n: number) {
