@@ -113,6 +113,10 @@ function Setup() {
           <button className="btn primary block" style={{ padding: 14, fontSize: 17 }} onClick={() => store.start(newGame(name, color, logo, district))}>
             Firmayı kur · 1,5 M ₺ sermaye
           </button>
+          <details className="import-box">
+            <summary>Kayıt kodum var (başka cihazdan devam et)</summary>
+            <SaveImportInline />
+          </details>
         </div>
       </div>
     </div>
@@ -326,6 +330,85 @@ function AdModal({ label, onDone, onClose }: { label: string; onDone: () => void
   );
 }
 
+function SaveImportInline() {
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState(false);
+  return (
+    <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+      <textarea id="setup-code" className="save-code" value={code} placeholder="OF1: ile başlayan kodu yapıştır" onChange={(e) => setCode(e.target.value)} />
+      {err && <small className="bad">Kod geçersiz. Tamamını kopyaladığından emin ol.</small>}
+      <button className="btn" disabled={!code.trim()} onClick={() => setErr(!store.importCode(code))}>
+        Kaydı yükle
+      </button>
+    </div>
+  );
+}
+
+function SaveTransfer() {
+  const [code, setCode] = useState('');
+  const [mode, setMode] = useState<'' | 'out' | 'in'>('');
+  const [msg, setMsg] = useState('');
+  if (!mode)
+    return (
+      <div className="upgrade">
+        <span>
+          Kaydı taşı
+          <small className="muted" style={{ display: 'block' }}>
+            Kodu kopyala, başka cihazda yapıştır; firman orada devam etsin.
+          </small>
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn sm" onClick={() => { setCode(store.exportCode()); setMode('out'); setMsg(''); }}>
+            Dışa aktar
+          </button>
+          <button className="btn sm" onClick={() => { setCode(''); setMode('in'); setMsg(''); }}>
+            İçe aktar
+          </button>
+        </span>
+      </div>
+    );
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <textarea
+        id="save-code"
+        className="save-code"
+        value={code}
+        readOnly={mode === 'out'}
+        placeholder="OF1: ile başlayan kodu buraya yapıştır"
+        onChange={(e) => setCode(e.target.value)}
+        onFocus={(e) => mode === 'out' && e.currentTarget.select()}
+      />
+      {msg && <small className={msg.startsWith('✓') ? 'good' : 'bad'}>{msg}</small>}
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn sm ghost" onClick={() => setMode('')}>
+          Geri
+        </button>
+        {mode === 'out' ? (
+          <button
+            className="btn sm primary"
+            onClick={() => {
+              navigator.clipboard
+                ?.writeText(code)
+                .then(() => setMsg('✓ Kopyalandı'))
+                .catch(() => setMsg('Kopyalanamadı: kutuya dokunup metni elle kopyala.'));
+            }}
+          >
+            Kodu kopyala
+          </button>
+        ) : (
+          <button
+            className="btn sm primary"
+            disabled={!code.trim()}
+            onClick={() => setMsg(store.importCode(code) ? '✓ Kayıt yüklendi' : 'Kod geçersiz. Tamamını kopyaladığından emin ol.')}
+          >
+            Kaydı yükle
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SettingsModal({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
@@ -335,7 +418,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           Ayarlar
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Oyun bu cihazda kaydedilir. Prototip sürüm 0.3.
+          Oyun bu cihazda kaydedilir. Sürüm 0.7.
         </p>
         <div className="upgrade">
           <span>
@@ -356,6 +439,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             Sesi test et
           </button>
         </div>
+        <SaveTransfer />
         {!confirm ? (
           <button className="btn danger" onClick={() => setConfirm(true)}>
             Oyuna yeniden başla

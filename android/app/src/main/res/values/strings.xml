@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Otobüs Firması</string>
+    <string name="title_activity_main">Otobüs Firması</string>
+    <string name="package_name">com.sametmeral.otobusfirmasi</string>
+    <string name="custom_url_scheme">com.sametmeral.otobusfirmasi</string>
+</resources>

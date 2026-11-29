@@ -2,6 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
+import { initNative, registerSW } from './native';
+
+void initNative();
+registerSW();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

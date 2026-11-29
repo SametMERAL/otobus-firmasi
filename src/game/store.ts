@@ -170,6 +170,32 @@ class Store {
     }, 100);
   }
 
+  /** Kaydı taşınabilir bir koda çevir (başka cihaza aktarmak için). */
+  exportCode() {
+    if (!this.state) return '';
+    const bytes = new TextEncoder().encode(serialize(this.state));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return 'OF1:' + btoa(bin);
+  }
+
+  /** Kodu çöz ve oyunu o kayıttan sürdür. Başarılıysa true. */
+  importCode(code: string) {
+    try {
+      const raw = code.trim().replace(/^OF1:/, '');
+      const bin = atob(raw);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const s = deserialize(new TextDecoder().decode(bytes));
+      if (!s) return false;
+      s.lastSeen = Date.now();
+      this.offline = null;
+      this.start(s);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   save() {
     if (!this.state) return;
     this.lastSave = performance.now();

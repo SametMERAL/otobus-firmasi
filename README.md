@@ -9,7 +9,14 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # dist/index.html (tek dosya)
 npm run artifact   # dist/artifact.html (paylaşılabilir prototip sayfası)
+npx cap sync       # web derlemesini android/ ve ios/ projelerine kopyala
 ```
+
+## Telefona yükleme
+
+- **Web / iPhone (PWA):** `Web sürümü (GitHub Pages)` iş akışı oyunu GitHub Pages'te yayınlar. iPhone'da Safari ile açıp Paylaş → *Ana Ekrana Ekle* deyince tam ekran uygulama gibi çalışır, internetsiz de açılır.
+- **Android:** `Android APK` iş akışı her gönderimde APK derler; Actions → son çalıştırma → *otobus-firmasi-apk* indirilir.
+- **App Store / Play Store:** `android/` ve `ios/` Capacitor projeleri hazır, ekran yatay kilitli. Mağaza sürümü için imzalama anahtarları ve Apple Developer hesabı gerekir.
 
 ## Yapı
 

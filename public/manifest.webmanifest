@@ -1,0 +1,17 @@
+{
+  "name": "Otobüs Firması",
+  "short_name": "Otobüs Firması",
+  "description": "Yazıhaneden holdinge: İstanbul'dan dünyaya otobüs firması kur.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1220",
+  "theme_color": "#0d1220",
+  "icons": [
+    { "src": "icons/icon-192.webp", "sizes": "192x192", "type": "image/webp" },
+    { "src": "icons/icon-512.webp", "sizes": "512x512", "type": "image/webp" },
+    { "src": "apple-touch-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}
