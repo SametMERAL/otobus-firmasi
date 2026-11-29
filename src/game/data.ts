@@ -70,7 +70,7 @@ export const BUS_MODELS: BusModel[] = [
     layout: '2+2',
     seats: 46,
     comfort: 1,
-    price: 900_000,
+    price: 1_800_000,
     fuelPerKm: 0.36,
     breakdown: 0.03,
     speed: 75,
@@ -82,7 +82,7 @@ export const BUS_MODELS: BusModel[] = [
     layout: '2+2',
     seats: 46,
     comfort: 2,
-    price: 3_200_000,
+    price: 6_000_000,
     fuelPerKm: 0.32,
     breakdown: 0.012,
     speed: 85,
@@ -94,7 +94,7 @@ export const BUS_MODELS: BusModel[] = [
     layout: '2+1',
     seats: 38,
     comfort: 3,
-    price: 6_500_000,
+    price: 12_000_000,
     fuelPerKm: 0.31,
     breakdown: 0.008,
     speed: 90,
@@ -106,7 +106,7 @@ export const BUS_MODELS: BusModel[] = [
     layout: '2+2 · iki kat',
     seats: 72,
     comfort: 3,
-    price: 13_000_000,
+    price: 24_000_000,
     fuelPerKm: 0.45,
     breakdown: 0.01,
     speed: 85,
@@ -118,7 +118,7 @@ export const BUS_MODELS: BusModel[] = [
     layout: '1+1',
     seats: 26,
     comfort: 5,
-    price: 10_000_000,
+    price: 19_000_000,
     fuelPerKm: 0.3,
     breakdown: 0.005,
     speed: 90,
@@ -169,3 +169,46 @@ export const OUTLINE: [number, number][][] = [
     [28.0, 40.38], [28.6, 40.37], [29.0, 40.42], [29.9, 40.72], [29.3, 40.84], [29.05, 41.02],
   ],
 ];
+
+// ---------- yan sektörler ----------
+
+export const STATION_COST = 8_000_000;
+export const STATION_UPGRADES = [
+  { id: 'pompa', name: 'Pompa adası 2 → 4', cost: 3_000_000, mult: 0.4, flat: 0 },
+  { id: 'market', name: 'Market', cost: 2_000_000, mult: 0, flat: 15_000 },
+  { id: 'yikama', name: 'Oto yıkama', cost: 1_500_000, mult: 0, flat: 8_000 },
+  { id: 'kafe', name: 'Kafe', cost: 2_500_000, mult: 0, flat: 12_000 },
+  { id: 'sarj', name: 'Elektrikli şarj', cost: 4_000_000, mult: 0, flat: 20_000 },
+];
+
+export const KARGO_SETUP = 15_000_000;
+export const KARGO_BRANCH = 1_500_000;
+export const BANK_LICENSE = 250_000_000;
+export const BANK_BRANCH = 10_000_000;
+export const CLUB_COST = 120_000_000;
+export const PARTY_COST = 5_000_000_000;
+
+export const MANAGER = {
+  istasyon: { title: 'Akaryakıt müdürü', salary: 15_000 },
+  kargo: { title: 'Kargo müdürü', salary: 20_000 },
+  banka: { title: 'Genel müdür', salary: 60_000 },
+  kulup: { title: 'Sportif direktör', salary: 40_000 },
+} as const;
+export type SectorId = keyof typeof MANAGER;
+
+export const MANAGER_NAMES = ['Kemal Arslan', 'Selin Kaya', 'Murat Demirci', 'Ayten Yücel', 'Hakan Öztürk', 'Derya Çınar', 'Okan Taşkın', 'Elif Bozkurt'];
+
+export const LEAGUES = [
+  { name: '3. Lig', rivalPower: 35, broadcast: 150_000, ticket: 120, crowd: 3_000 },
+  { name: '2. Lig', rivalPower: 50, broadcast: 450_000, ticket: 200, crowd: 7_000 },
+  { name: '1. Lig', rivalPower: 64, broadcast: 1_400_000, ticket: 350, crowd: 14_000 },
+  { name: 'Süper Lig', rivalPower: 78, broadcast: 5_000_000, ticket: 700, crowd: 30_000 },
+];
+
+export const TRANSFERS = [
+  { id: 'genc', name: 'Altyapıdan genç', power: 2, cost: 4_000_000 },
+  { id: 'tecrube', name: 'Tecrübeli oyuncu', power: 5, cost: 15_000_000 },
+  { id: 'yildiz', name: 'Yıldız transfer', power: 10, cost: 60_000_000 },
+];
+
+export const OPPONENTS = ['Kuzeyspor', 'Bozkır Gençlik', 'Ege Gücü', 'Toros FK', 'Liman Spor', 'Yayla SK', 'Demirspor Kulübü', 'Çınar Gençlik', 'Kartal Tepe SK', 'Sahil FK', 'Doğu Yıldızı', 'Ova Spor'];

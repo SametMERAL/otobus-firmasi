@@ -1,15 +1,32 @@
 // Pure game simulation. No React, no DOM: easy to test and to reuse on any platform.
-import { BUS_MODELS, CITY, IKRAM, MODEL, RIVAL_NAMES } from './data';
+import {
+  BANK_BRANCH,
+  BANK_LICENSE,
+  BUS_MODELS,
+  CITY,
+  CLUB_COST,
+  IKRAM,
+  KARGO_BRANCH,
+  KARGO_SETUP,
+  LEAGUES,
+  MANAGER,
+  MANAGER_NAMES,
+  MODEL,
+  OPPONENTS,
+  RIVAL_NAMES,
+  SectorId,
+  STATION_COST,
+  STATION_UPGRADES,
+  TRANSFERS,
+} from './data';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** game hours per real second at 1x speed (1 game day = 60 s) */
 export const HOURS_PER_SEC = 24 / 60;
 export const DIESEL_PRICE = 52; // ₺ / litre
 export const WAGE_PER_BUS = 6_500; // şoför + muavin, ₺ / day
 export const OFFICE_RENT = 5_000; // ₺ / day / yazıhane
-export const TESIS_COST = 2_500_000;
-export const KARGO_COST = 8_000_000;
-export const KARGO_UNLOCK = 30_000_000;
+export const TESIS_COST = 5_000_000;
 export const OFFLINE_CAP_SEC = 30 * 60;
 export const OFFLINE_EFFICIENCY = 0.5;
 export const START_MONEY = 3_000_000;
@@ -62,6 +79,26 @@ export interface LogItem {
   tone: 'good' | 'bad' | 'info';
 }
 
+export interface Station {
+  id: string;
+  city: string;
+  upgrades: string[];
+}
+
+export interface Club {
+  name: string;
+  city: string;
+  tier: number;
+  power: number;
+  stadium: number;
+  played: number;
+  points: number;
+  wins: number;
+  draws: number;
+  results: string[];
+  season: number;
+}
+
 export interface GameState {
   version: number;
   firm: string;
@@ -80,6 +117,14 @@ export interface GameState {
   bonusReadyAt: number;
   festivalDays: number;
   kargo: boolean;
+  kargoBranches: string[];
+  stations: Station[];
+  bank: { open: boolean; branches: string[]; taksit: boolean };
+  club: Club | null;
+  managers: Partial<Record<SectorId, string>>;
+  sectorDay: Record<string, number>;
+  sectorPrev: Record<string, number>;
+  sectorTotal: Record<string, number>;
   claimedGoals: string[];
   busCounter: number;
   logCounter: number;
@@ -122,11 +167,11 @@ export function tripHours(dist: number, speed: number) {
 }
 
 export function officeCost(cityId: string) {
-  return Math.round((300_000 + CITY[cityId].pop * 120_000) / 50_000) * 50_000;
+  return Math.round((500_000 + CITY[cityId].pop * 200_000) / 50_000) * 50_000;
 }
 
 export function licenseCost(dist: number) {
-  return Math.round((dist * 900) / 10_000) * 10_000;
+  return Math.round((dist * 1_500) / 10_000) * 10_000;
 }
 
 /** 0..1 how busy a city pair is */
@@ -208,7 +253,9 @@ export function routeMarket(s: GameState, r: Route): RouteMarket {
     rivalAttr += Math.pow(1 / p, 2.2) * rv.quality;
   }
   const share = yourAttr / (yourAttr + rivalAttr);
-  const potential = routePotential(r, s.festivalDays > 0);
+  let potential = routePotential(r, s.festivalDays > 0);
+  if (s.bank.open && s.bank.taksit) potential *= 1.06;
+  if (s.club && (s.club.city === r.a || s.club.city === r.b)) potential *= 1.08 + 0.04 * s.club.tier;
   const demand = potential * share;
   const occupancy = seatsPerDay > 0 ? Math.min(0.98, demand / seatsPerDay) : 0;
   return { price, fair, potential, share, demand, seatsPerDay, occupancy };
@@ -227,6 +274,10 @@ export function firmValue(s: GameState) {
     v += licenseCost(r.dist) * 0.5;
     if (r.tesis) v += TESIS_COST * 0.7;
   }
+  v += s.stations.length * STATION_COST * 0.7;
+  if (s.kargo) v += KARGO_SETUP * 0.5 + s.kargoBranches.length * KARGO_BRANCH * 0.6;
+  if (s.bank.open) v += BANK_LICENSE * 0.7 + s.bank.branches.length * BANK_BRANCH * 0.8;
+  if (s.club) v += CLUB_COST * (0.6 + s.club.tier * 0.4);
   return Math.round(v);
 }
 
@@ -272,6 +323,14 @@ export function newGame(firm: string, startCity: string): GameState {
     bonusReadyAt: 0,
     festivalDays: 0,
     kargo: false,
+    kargoBranches: [],
+    stations: [],
+    bank: { open: false, branches: [], taksit: false },
+    club: null,
+    managers: {},
+    sectorDay: {},
+    sectorPrev: {},
+    sectorTotal: {},
     claimedGoals: [],
     busCounter: 0,
     logCounter: 0,
@@ -409,16 +468,6 @@ export function buildTesis(s: GameState, rid: string): ActionResult {
   return OK;
 }
 
-export function buyKargo(s: GameState): ActionResult {
-  if (s.kargo) return fail('Kargo zaten açık.');
-  if (firmValue(s) < KARGO_UNLOCK) return fail('Firma değerin henüz yetmiyor.');
-  if (s.money < KARGO_COST) return fail('Kasada yeterli para yok.');
-  spend(s, KARGO_COST);
-  s.kargo = true;
-  pushLog(s, 'Bagajda kargo hizmeti başladı. Her sefer artık kargo da taşıyor.', 'good');
-  return OK;
-}
-
 export function claimBonus(s: GameState, now: number): ActionResult {
   if (now < s.bonusReadyAt) return fail('Bonus henüz hazır değil.');
   const amount = Math.max(250_000, Math.round(Math.max(0, lastNet(s)) * 0.5));
@@ -437,6 +486,234 @@ export function lastNet(s: GameState) {
   return d ? d.revenue - d.cost : 0;
 }
 
+// ---------- yan sektörler ----------
+
+function sectorIncome(s: GameState, key: string, amount: number) {
+  addMoney(s, amount);
+  s.sectorDay[key] = (s.sectorDay[key] ?? 0) + amount;
+  s.sectorTotal[key] = (s.sectorTotal[key] ?? 0) + amount;
+}
+
+function mgr(s: GameState, key: SectorId) {
+  return s.managers[key] ? 1.25 : 1;
+}
+
+export function stationDaily(s: GameState, st: Station) {
+  let mult = 1;
+  let flat = 0;
+  for (const u of STATION_UPGRADES) {
+    if (st.upgrades.includes(u.id)) {
+      mult += u.mult;
+      flat += u.flat;
+    }
+  }
+  return Math.round(((20_000 + CITY[st.city].pop * 8_000) * mult + flat) * mgr(s, 'istasyon'));
+}
+
+export function fuelDiscount(s: GameState) {
+  return Math.min(0.15, s.stations.length * 0.015);
+}
+
+export function bankBranchDaily(s: GameState, city: string) {
+  return Math.round((8_000 + CITY[city].pop * 6_000) * mgr(s, 'banka'));
+}
+
+export function kargoBranchDaily(s: GameState, city: string) {
+  return Math.round(CITY[city].pop * 3_000 * mgr(s, 'kargo'));
+}
+
+export function buyStation(s: GameState, city: string): ActionResult {
+  if (!s.offices.includes(city)) return fail('İstasyon sadece yazıhanen olan şehirlere kurulur.');
+  if (s.stations.some((x) => x.city === city)) return fail('Bu şehirde zaten istasyonun var.');
+  if (s.money < STATION_COST) return fail('Kasada yeterli para yok.');
+  spend(s, STATION_COST);
+  s.stations.push({ id: 'st-' + city, city, upgrades: [] });
+  pushLog(s, `${CITY[city].name} akaryakıt istasyonu açıldı. Otobüslerin artık daha ucuza yakıt alıyor.`, 'good');
+  return OK;
+}
+
+export function upgradeStation(s: GameState, stationId: string, upId: string): ActionResult {
+  const st = s.stations.find((x) => x.id === stationId);
+  const up = STATION_UPGRADES.find((u) => u.id === upId);
+  if (!st || !up) return fail('Geliştirme bulunamadı.');
+  if (st.upgrades.includes(upId)) return fail('Bu geliştirme zaten var.');
+  if (s.money < up.cost) return fail('Kasada yeterli para yok.');
+  spend(s, up.cost);
+  st.upgrades.push(upId);
+  return OK;
+}
+
+export function openKargo(s: GameState): ActionResult {
+  if (s.kargo) return fail('Kargo şirketin zaten var.');
+  if (s.money < KARGO_SETUP) return fail('Kasada yeterli para yok.');
+  spend(s, KARGO_SETUP);
+  s.kargo = true;
+  pushLog(s, `${s.firm} Kargo kuruldu. Şimdi şehirlere kargo şubesi aç.`, 'good');
+  return OK;
+}
+
+export function openKargoBranch(s: GameState, city: string): ActionResult {
+  if (!s.kargo) return fail('Önce kargo şirketini kur.');
+  if (!s.offices.includes(city)) return fail('Şube sadece yazıhanen olan şehre açılır.');
+  if (s.kargoBranches.includes(city)) return fail('Bu şehirde şuben var.');
+  if (s.money < KARGO_BRANCH) return fail('Kasada yeterli para yok.');
+  spend(s, KARGO_BRANCH);
+  s.kargoBranches.push(city);
+  return OK;
+}
+
+export function openBank(s: GameState): ActionResult {
+  if (s.bank.open) return fail('Bankan zaten var.');
+  if (s.money < BANK_LICENSE) return fail('Banka lisansı için kasada yeterli para yok.');
+  spend(s, BANK_LICENSE);
+  s.bank.open = true;
+  pushLog(s, `${s.firm} Bank lisansını aldı. Şehirlere şube aç, yolculara taksitli bilet sun.`, 'good');
+  return OK;
+}
+
+export function openBankBranch(s: GameState, city: string): ActionResult {
+  if (!s.bank.open) return fail('Önce banka lisansı al.');
+  if (s.bank.branches.includes(city)) return fail('Bu şehirde şuben var.');
+  if (s.money < BANK_BRANCH) return fail('Kasada yeterli para yok.');
+  spend(s, BANK_BRANCH);
+  s.bank.branches.push(city);
+  return OK;
+}
+
+export function toggleTaksit(s: GameState): ActionResult {
+  if (!s.bank.open) return fail('Önce banka lisansı al.');
+  s.bank.taksit = !s.bank.taksit;
+  return OK;
+}
+
+export function hireManager(s: GameState, key: SectorId): ActionResult {
+  const open = key === 'istasyon' ? s.stations.length > 0 : key === 'kargo' ? s.kargo : key === 'banka' ? s.bank.open : !!s.club;
+  if (!open) return fail('Önce bu sektöre gir.');
+  if (s.managers[key]) return fail('Zaten bir müdürün var.');
+  const name = MANAGER_NAMES[Math.floor(Math.random() * MANAGER_NAMES.length)];
+  s.managers[key] = name;
+  pushLog(s, `${name} ${MANAGER[key].title} olarak işe başladı.`, 'good');
+  return OK;
+}
+
+export function fireManager(s: GameState, key: SectorId): ActionResult {
+  if (!s.managers[key]) return fail('Müdür yok.');
+  pushLog(s, `${s.managers[key]} görevden alındı.`);
+  delete s.managers[key];
+  return OK;
+}
+
+export function clubName(s: GameState) {
+  const first = s.firm.split(/\s+/)[0] || 'Yıldırım';
+  return `${first}spor`;
+}
+
+export function buyClub(s: GameState, city: string): ActionResult {
+  if (s.club) return fail('Zaten bir kulübün var.');
+  if (!s.offices.includes(city)) return fail('Kulüp, yazıhanen olan bir şehirde kurulur.');
+  if (s.money < CLUB_COST) return fail('Kasada yeterli para yok.');
+  spend(s, CLUB_COST);
+  s.club = { name: clubName(s), city, tier: 0, power: 32, stadium: 1, played: 0, points: 0, wins: 0, draws: 0, results: [], season: 1 };
+  pushLog(s, `${s.club.name} 3. Lig'de yola çıktı! Forma göğsünde ${s.firm} yazıyor.`, 'good');
+  return OK;
+}
+
+export function clubTransfer(s: GameState, id: string): ActionResult {
+  const c = s.club;
+  const t = TRANSFERS.find((x) => x.id === id);
+  if (!c || !t) return fail('Kulüp yok.');
+  if (c.power >= powerCap(c)) return fail(`${LEAGUES[c.tier].name} bütçe tavanı: kadro gücü en fazla ${powerCap(c)}. Lig atla, tavan yükselsin.`);
+  const cost = Math.round(t.cost * (1 + c.tier * 0.6));
+  if (s.money < cost) return fail('Kasada yeterli para yok.');
+  spend(s, cost);
+  c.power = Math.min(powerCap(c), c.power + t.power);
+  return OK;
+}
+
+export function powerCap(c: Club) {
+  return 50 + 15 * c.tier;
+}
+
+export function transferCost(s: GameState, id: string) {
+  const t = TRANSFERS.find((x) => x.id === id)!;
+  return Math.round(t.cost * (1 + (s.club?.tier ?? 0) * 0.6));
+}
+
+export function stadiumCost(c: Club) {
+  return 20_000_000 * c.stadium * c.stadium;
+}
+
+export function upgradeStadium(s: GameState): ActionResult {
+  const c = s.club;
+  if (!c) return fail('Kulüp yok.');
+  if (c.stadium >= 5) return fail('Stadyum en üst seviyede.');
+  const cost = stadiumCost(c);
+  if (s.money < cost) return fail('Kasada yeterli para yok.');
+  spend(s, cost);
+  c.stadium += 1;
+  return OK;
+}
+
+export function clubDailyCost(c: Club) {
+  return Math.round(20_000 + c.power * 1_500 * (c.tier + 1));
+}
+
+const SEASON_GAMES = 8;
+
+function playMatch(s: GameState, c: Club) {
+  const L = LEAGUES[c.tier];
+  const opp = OPPONENTS[Math.floor(Math.random() * OPPONENTS.length)];
+  const rival = L.rivalPower + (Math.random() * 12 - 6);
+  const edge = (c.power - rival) / 9;
+  const pWin = 1 / (1 + Math.exp(-edge)) * 0.8;
+  const pDraw = 0.22;
+  const roll = Math.random();
+  const home = c.played % 2 === 0;
+  let res: string;
+  if (roll < pWin) {
+    c.points += 3;
+    c.wins += 1;
+    const g = 1 + Math.floor(Math.random() * 3);
+    res = `${c.name} ${g}-${Math.floor(Math.random() * g)} ${opp}`;
+  } else if (roll < pWin + pDraw) {
+    c.points += 1;
+    c.draws += 1;
+    const g = Math.floor(Math.random() * 3);
+    res = `${c.name} ${g}-${g} ${opp}`;
+  } else {
+    const g = 1 + Math.floor(Math.random() * 3);
+    res = `${c.name} ${Math.floor(Math.random() * g)}-${g} ${opp}`;
+  }
+  c.played += 1;
+  c.results.unshift(res);
+  if (c.results.length > 8) c.results.length = 8;
+  // match day income
+  let income = L.broadcast;
+  if (home) income += L.crowd * (0.6 + c.stadium * 0.2) * L.ticket;
+  sectorIncome(s, 'kulup', Math.round(income * mgr(s, 'kulup')));
+  pushLog(s, `Maç sonucu: ${res}`, res.includes(`${c.name} `) && c.points > 0 && roll < pWin ? 'good' : 'info');
+
+  if (c.played >= SEASON_GAMES) {
+    const prev = LEAGUES[c.tier].name;
+    if (c.points >= 16 && c.tier < LEAGUES.length - 1) {
+      c.tier += 1;
+      s.reputation = Math.min(100, s.reputation + 4);
+      pushLog(s, `ŞAMPİYON! ${c.name} ${prev}'den ${LEAGUES[c.tier].name}'e yükseldi. Otogarda konvoy var!`, 'good');
+    } else if (c.points <= 5 && c.tier > 0) {
+      c.tier -= 1;
+      pushLog(s, `${c.name} küme düştü: artık ${LEAGUES[c.tier].name}.`, 'bad');
+    } else {
+      pushLog(s, `Sezon bitti: ${c.name} ${c.points} puanla ${prev}'de kaldı.`);
+    }
+    c.season += 1;
+    c.played = 0;
+    c.points = 0;
+    c.wins = 0;
+    c.draws = 0;
+    c.power = Math.max(20, c.power - 2); // yaşlanan kadro
+  }
+}
+
 // ---------- goals ----------
 
 export interface Goal {
@@ -447,15 +724,19 @@ export interface Goal {
 }
 
 export const GOALS: Goal[] = [
-  { id: 'office2', title: 'İkinci bir şehirde yazıhane aç', reward: 300_000, done: (s) => s.offices.length >= 2 },
-  { id: 'route1', title: 'İlk hat ruhsatını al', reward: 400_000, done: (s) => s.routes.length >= 1 },
-  { id: 'assign', title: 'Bir otobüsü hatta çıkar', reward: 300_000, done: (s) => s.buses.some((b) => b.routeId) },
-  { id: 'trips10', title: '10 sefer tamamla', reward: 500_000, done: (s) => s.buses.reduce((n, b) => n + b.trips, 0) >= 10 },
-  { id: 'fleet3', title: 'Filonu 3 otobüse çıkar', reward: 600_000, done: (s) => s.buses.length >= 3 },
-  { id: 'routes3', title: '3 hatta sefer yap', reward: 1_500_000, done: (s) => new Set(s.buses.map((b) => b.routeId).filter(Boolean)).size >= 3 },
-  { id: 'tesis', title: 'Bir mola tesisi aç', reward: 1_500_000, done: (s) => s.routes.some((r) => r.tesis) },
-  { id: 'value50', title: 'Firma değerini 50 M ₺ yap', reward: 5_000_000, done: (s) => firmValue(s) >= 50_000_000 },
-  { id: 'fleet15', title: 'Filonu 15 otobüse çıkar', reward: 10_000_000, done: (s) => s.buses.length >= 15 },
+  { id: 'office2', title: 'İkinci bir şehirde yazıhane aç', reward: 150_000, done: (s) => s.offices.length >= 2 },
+  { id: 'route1', title: 'İlk hat ruhsatını al', reward: 200_000, done: (s) => s.routes.length >= 1 },
+  { id: 'assign', title: 'Bir otobüsü hatta çıkar', reward: 150_000, done: (s) => s.buses.some((b) => b.routeId) },
+  { id: 'trips10', title: '10 sefer tamamla', reward: 300_000, done: (s) => s.buses.reduce((n, b) => n + b.trips, 0) >= 10 },
+  { id: 'fleet3', title: 'Filonu 3 otobüse çıkar', reward: 400_000, done: (s) => s.buses.length >= 3 },
+  { id: 'routes3', title: '3 hatta sefer yap', reward: 1_000_000, done: (s) => new Set(s.buses.map((b) => b.routeId).filter(Boolean)).size >= 3 },
+  { id: 'tesis', title: 'Bir mola tesisi aç', reward: 2_000_000, done: (s) => s.routes.some((r) => r.tesis) },
+  { id: 'value50', title: 'Firma değerini 50 M ₺ yap', reward: 3_000_000, done: (s) => firmValue(s) >= 50_000_000 },
+  { id: 'station', title: 'Akaryakıt istasyonu aç', reward: 2_000_000, done: (s) => s.stations.length > 0 },
+  { id: 'kargo', title: 'Kargo şirketini kur', reward: 4_000_000, done: (s) => s.kargo },
+  { id: 'fleet15', title: 'Filonu 15 otobüse çıkar', reward: 6_000_000, done: (s) => s.buses.length >= 15 },
+  { id: 'club', title: 'Futbol kulübü satın al', reward: 15_000_000, done: (s) => !!s.club },
+  { id: 'bank', title: 'Banka lisansı al', reward: 25_000_000, done: (s) => s.bank.open },
 ];
 
 export function claimGoal(s: GameState, id: string): ActionResult {
@@ -516,8 +797,13 @@ function completeTrip(s: GameState, b: Bus, r: Route, mk: RouteMarket, eff: numb
   const jitter = 0.92 + Math.random() * 0.13;
   const pax = Math.max(0, Math.min(m.seats, Math.round(m.seats * mk.occupancy * jitter)));
   let revenue = pax * mk.price;
-  if (s.kargo) revenue += r.dist * 18;
-  const fuel = r.dist * m.fuelPerKm * DIESEL_PRICE;
+  if (s.kargo) {
+    const ends = (s.kargoBranches.includes(r.a) ? 1 : 0) + (s.kargoBranches.includes(r.b) ? 1 : 0);
+    const k = Math.round(r.dist * (ends === 2 ? 25 : ends === 1 ? 8 : 0) * mgr(s, 'kargo') * eff);
+    if (k) sectorIncome(s, 'kargo', k);
+  }
+  if (s.bank.open && s.bank.taksit) sectorIncome(s, 'banka', Math.round(pax * mk.price * 0.02 * eff));
+  const fuel = r.dist * m.fuelPerKm * DIESEL_PRICE * (1 - fuelDiscount(s));
   const ikram = pax * IKRAM[r.ikram].costPerPax;
   let cost = fuel + ikram;
   const breakChance = m.breakdown * (1 + b.ageDays / 365);
@@ -558,6 +844,16 @@ function endOfDay(s: GameState, sum?: TickSummary) {
   const idle = s.buses.filter((b) => !b.routeId).length;
   if (idle) addMoney(s, -idle * WAGE_PER_BUS * 0.5);
   addMoney(s, -s.offices.length * OFFICE_RENT);
+  for (const st of s.stations) sectorIncome(s, 'istasyon', stationDaily(s, st));
+  if (s.kargo) for (const c of s.kargoBranches) sectorIncome(s, 'kargo', kargoBranchDaily(s, c));
+  if (s.bank.open) for (const c of s.bank.branches) sectorIncome(s, 'banka', bankBranchDaily(s, c));
+  for (const k of Object.keys(s.managers) as SectorId[]) sectorIncome(s, k, -MANAGER[k].salary);
+  if (s.club) {
+    sectorIncome(s, 'kulup', -clubDailyCost(s.club));
+    if (s.day % 7 === 0) playMatch(s, s.club);
+  }
+  s.sectorPrev = s.sectorDay;
+  s.sectorDay = {};
   if (sum) sum.days += 1;
 
   // reputation drifts towards what the service deserves
@@ -607,7 +903,19 @@ export function deserialize(raw: string | null): GameState | null {
   if (!raw) return null;
   try {
     const s = JSON.parse(raw) as GameState;
-    if (s.version !== SAVE_VERSION || !Array.isArray(s.buses)) return null;
+    if (!Array.isArray(s.buses)) return null;
+    if (s.version === 1) {
+      s.kargoBranches = [];
+      s.stations = [];
+      s.bank = { open: false, branches: [], taksit: false };
+      s.club = null;
+      s.managers = {};
+      s.sectorDay = {};
+      s.sectorPrev = {};
+      s.sectorTotal = {};
+      s.version = 2;
+    }
+    if (s.version !== SAVE_VERSION) return null;
     return s;
   } catch {
     return null;

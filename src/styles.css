@@ -783,8 +783,8 @@ h3 {
     animation: none !important;
   }
 }
-/* Phone held sideways: tab bar becomes a left rail so content gets the height. */
-@media (orientation: landscape) and (max-height: 520px) {
+/* Oyun yatay oynanır: sekmeler sol rayda, içerik tüm yüksekliği alır. */
+@media (orientation: landscape) {
   .app {
     grid-template-columns: 76px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -837,4 +837,130 @@ h3 {
   .top .chip.day {
     display: none;
   }
+}
+
+/* ---------- portrait hint ---------- */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) {
+  .rotate-hint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px dashed var(--board);
+    color: var(--board);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+}
+
+/* ---------- sectors ---------- */
+.sector-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.sector-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+button.sector-card:hover {
+  border-color: #3a4770;
+}
+.sector-card.on {
+  border-color: color-mix(in srgb, var(--good) 45%, var(--line));
+}
+.sector-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.sector-body b {
+  font-family: var(--display);
+  font-size: 19px;
+}
+.sector-body .cost {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 14px;
+}
+.sector-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+.sheet {
+  width: min(980px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sheet-body {
+  min-width: 0;
+}
+.two-col {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.upgrade.done {
+  border-color: color-mix(in srgb, var(--good) 40%, var(--line));
+}
+.manager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-family: var(--display);
+  font-weight: 700;
 }

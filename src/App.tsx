@@ -16,7 +16,7 @@ const TABS = [
   { id: 'map', label: 'Harita', icon: Icons.map },
   { id: 'routes', label: 'Hatlar', icon: Icons.route },
   { id: 'fleet', label: 'Filo', icon: Icons.bus },
-  { id: 'sectors', label: 'Sektörler', icon: Icons.sector },
+  { id: 'sectors', label: 'Yatırımlar', icon: Icons.sector },
   { id: 'shop', label: 'Mağaza', icon: Icons.shop },
 ];
 
@@ -57,7 +57,7 @@ function Setup() {
           </div>
         </div>
         <button className="btn primary block" style={{ padding: 14, fontSize: 17 }} onClick={() => store.start(newGame(name, city))}>
-          Firmayı kur · 4 M ₺ sermaye
+          Firmayı kur · 3 M ₺ sermaye
         </button>
       </div>
     </div>
@@ -95,6 +95,9 @@ function Game() {
       </header>
 
       <main className="main">
+        <div className="rotate-hint" role="note">
+          ⟳ Otobüs Firması yatay oynanır. En iyi deneyim için telefonunu yan çevir.
+        </div>
         {tab === 'home' && <Home go={setTab} onAd={setAd} />}
         {tab === 'map' && <MapView go={setTab} />}
         {tab === 'routes' && <Routes go={setTab} />}
@@ -209,7 +212,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           Ayarlar
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Oyun bu cihazda kaydedilir. Prototip sürüm 0.1.
+          Oyun bu cihazda kaydedilir. Prototip sürüm 0.2.
         </p>
         {!confirm ? (
           <button className="btn danger" onClick={() => setConfirm(true)}>

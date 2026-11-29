@@ -23,7 +23,9 @@ Türkiye'de 16–45 yaş, tycoon/idle seven, telefonda kısa ama sık oynayan oy
 4. **Fiyat ve ikram ayarla**: pazar payı ve doluluk değişir.
 5. **Kazan, büyüt**: daha iyi otobüs, yeni hat, yan sektör.
 
-Zaman: 1 oyun günü = 60 saniye (1x). Otobüsler sürekli gidip gelir.
+Zaman: 1 oyun günü = 60 saniye (1x). Otobüsler sürekli gidip gelir. Oyun **yatay** oynanır (mobilde ekran yönü kilitlenecek).
+
+Tempo hedefi (simülasyonla ölçüldü): 10 otobüs ≈ 35–40 dk, 30 otobüs ≈ 1 saat, ilk kulüp ≈ 1,5–2 saat.
 
 ## Pazar modeli (prototipte uygulandı)
 - **Hat potansiyeli** (yolcu/gün) = 2600 × talep^0,8 × mesafe çarpanı + 150. Talep = √(nüfusA × nüfusB) / 8 (en fazla 1).
@@ -46,13 +48,25 @@ Zaman: 1 oyun günü = 60 saniye (1x). Otobüsler sürekli gidip gelir.
 | Çift Katlı 72 | 72 | ★★★ | 13 M ₺ | Yoğun hatlar için |
 | VIP Suit 1+1 | 26 | ★★★★★ | 10 M ₺ | Lüks segment |
 
-## Yan sektörler (açılma sırası)
-1. **Mola tesisi** (açık): hat üstüne kurulur. Kendi yolcun ve rakip otobüsler harcama yapar.
-2. **Bagajda kargo** (firma değeri 30 M): her sefere mesafe × 18 ₺ ek gelir.
-3. **Servis taşımacılığı** (150 M): okul ve fabrika servis ihaleleri.
-4. **Turizm & otel** (400 M): tur otobüsü, Kapadokya ve Pamukkale paketleri, kendi otelin.
-5. **Siyaset** (1 Mr): hayali parti kur, miting, belediye seçimi. Kazanınca terminal ihaleleri ve ruhsat indirimi.
-6. **Havayolu** (5 Mr): geç oyun.
+## Yan sektörler (nakitle kurulur, firma değeri şartı yok)
+Her sektörün kuruluş bedeli, şube/geliştirme maliyeti ve maaşlı müdürü vardır. Müdür, sektör gelirini %25 artırır.
+
+| Sektör | Kuruluş | Büyütme | Getiri | Otobüs firmasına faydası |
+|---|---|---|---|---|
+| Mola tesisi | 5 M ₺ / hat | – | Yolcu harcaması + rakip otobüsler | Kendi yolcun da harcar |
+| Akaryakıt istasyonu | 8 M ₺ / şehir | Pompa, market, yıkama, kafe, şarj | Günlük satış | Her istasyon filoya %1,5 yakıt indirimi (en fazla %15) |
+| Kargo | 15 M ₺ | Şube 1,5 M ₺ / şehir | Sefer başı km × 25 ₺ + şube gönderileri | Boş bagaj para olur |
+| Banka | 250 M ₺ lisans | Şube 10 M ₺ / şehir | Günlük faiz | Taksitli bilet: talep +%6, ciro %2 faiz |
+| Futbol kulübü | 120 M ₺ | Transfer, stadyum (5 seviye) | Maç günü bilet + yayın | Kulüp şehrinde talep +%8–20, şampiyonlukta itibar |
+| Parti (en son) | 5 Mr ₺ | Miting, kampanya | – | Belediye: terminal ihaleleri, ruhsat indirimi |
+| Havayolu, denizyolu | Trilyon seviyesi | – | – | Geç oyun |
+
+**Futbol:** 3. Lig → 2. Lig → 1. Lig → Süper Lig. Haftada bir maç, 8 maçlık sezon, 16 puan alan üst lige çıkar, 5 ve altı küme düşer. Kadro gücüne lig başına tavan konur (50 / 65 / 80 / 95), bu yüzden tek seferde parayla zirveye çıkılmaz.
+
+## Ülkeler (v0.3)
+- Almanya (gurbetçi hatları: İstanbul–Köln, Ankara–Berlin), Azerbaycan, Gürcistan, Yunanistan, Bulgaristan.
+- Her ülkenin kendi kasası ve para birimi (€, ₼, ₾, лв) vardır, şehirleri ayrı haritadadır, oyun mantığı aynıdır.
+- **Döviz ofisi:** holding içi kasalar arası transfer, günlük değişen kur, alış ve satış makası.
 
 ## Para kazanma
 İlke: oyuncuyu kandırmadan para kazan. İstemsiz reklam yok, rastgele kutu yok, canlı yarışta parayla kazanma yok.
@@ -73,7 +87,8 @@ Zaman: 1 oyun günü = 60 saniye (1x). Otobüsler sürekli gidip gelir.
 
 ## Yol haritası
 - **v0.1 (bu prototip)**: tarayıcıda oynanır. 29 şehir, 5 otobüs, hat/fiyat/ikram, rakipler, olaylar, mola tesisi, kargo, hedefler, kapalıyken kazanç, sahte reklam.
-- **v0.2**: 81 il, gerçek il sınırlı harita, otobüs boyama (firma rengi), muavin ve şoför yönetimi, kredi ve banka.
+- **v0.2 (yapıldı)**: yavaşlatılmış tempo, yatay düzen, akaryakıt, kargo, banka, futbol kulübü, müdürler.
+- **v0.3**: ülkeler ve döviz ofisi, 81 il ve gerçek il sınırlı harita, şoför ve muavin yönetimi, kredi.
 - **v0.3**: Capacitor ile iOS ve Android; AdMob ödüllü reklam; RevenueCat ile satın alma; bulut kayıt.
 - **v0.4**: online sıralama, canlı hat savaşı, parti ve belediye seçimi.
 
