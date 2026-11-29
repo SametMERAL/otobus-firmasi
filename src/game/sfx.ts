@@ -22,14 +22,31 @@ export function setMuted(m: boolean) {
   }
 }
 
-/** Tarayıcı sesi ancak kullanıcı dokunduktan sonra açar. */
+/** Tarayıcı sesi ancak kullanıcı dokunup parmağını kaldırınca açar (iOS: touchend / click). */
 export function unlockAudio() {
+  try {
+    // iOS 17+: sessiz modu anahtarı açıkken de oyun sesi çalsın
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = 'playback';
+  } catch {
+    /* desteklenmiyor */
+  }
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state !== 'running') void ctx.resume();
+  // iOS kilidi ancak kullanıcı hareketi içinde gerçekten bir ses başlatılınca açılır: sessiz, çok kısa bir tampon çal
+  const buf = ctx.createBuffer(1, 1, 22050);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start(0);
+}
+
+export function audioState() {
+  return ctx ? ctx.state : 'yok';
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType, vol: number, endFreq?: number) {
@@ -137,7 +154,11 @@ const SOUNDS: Record<string, { gap: number; play: (t: number) => void }> = {
 };
 
 export function play(name: string) {
-  if (muted || !ctx || ctx.state !== 'running') return;
+  if (muted || !ctx) return;
+  if (ctx.state !== 'running') {
+    void ctx.resume();
+    return;
+  }
   const s = SOUNDS[name];
   if (!s) return;
   const n = performance.now();

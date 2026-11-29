@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BRAND_COLORS, DISTRICTS, LogoId, LOGOS, TIERS } from './game/data';
 import { claimBonus, describeEvent, newGame, resolveEvent, resolveEventByAd, startBoost } from './game/engine';
 import { clock, mmss, signed, tlShort, weekday } from './game/format';
-import { isMuted, play, setMuted, unlockAudio } from './game/sfx';
+import { audioState, isMuted, play, setMuted, unlockAudio } from './game/sfx';
 import { store, useGame } from './game/store';
 import { BusArt, Icons, Jeton, Logo } from './ui/common';
 import { Fleet } from './ui/Fleet';
@@ -27,8 +27,11 @@ export function App() {
   useEffect(() => {
     store.run();
     const unlock = () => unlockAudio();
-    window.addEventListener('pointerdown', unlock);
-    return () => window.removeEventListener('pointerdown', unlock);
+    const evs = ['touchend', 'click', 'pointerup', 'keydown'];
+    for (const e of evs) window.addEventListener(e, unlock, { passive: true });
+    return () => {
+      for (const e of evs) window.removeEventListener(e, unlock);
+    };
   }, []);
   if (!g.state) return <Setup />;
   return <Game />;
@@ -334,6 +337,25 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
         <p className="muted" style={{ margin: 0 }}>
           Oyun bu cihazda kaydedilir. Prototip sürüm 0.3.
         </p>
+        <div className="upgrade">
+          <span>
+            Ses testi
+            <small className="muted" style={{ display: 'block' }}>
+              Ses gelmiyorsa telefonun sessiz modunu kapat ve medya sesini aç. Ses motoru: {audioState()}
+            </small>
+          </span>
+          <button
+            className="btn sm primary"
+            onClick={() => {
+              unlockAudio();
+              setMuted(false);
+              window.setTimeout(() => play('horn'), 60);
+              window.setTimeout(() => play('cash'), 700);
+            }}
+          >
+            Sesi test et
+          </button>
+        </div>
         {!confirm ? (
           <button className="btn danger" onClick={() => setConfirm(true)}>
             Oyuna yeniden başla
