@@ -482,7 +482,7 @@ function CityPanel({ id, setSel, go, country }: { id: string; setSel: (x: string
           </button>
           {id !== 'ist' && !foreign && (
             <button className="btn block" disabled>
-              ₺9,99 ile hemen aç · mağaza sürümünde
+              ₺9,99 ile hemen aç · yakında
             </button>
           )}
         </div>

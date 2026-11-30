@@ -9,11 +9,18 @@ const TEST_REWARDED = {
   ios: 'ca-app-pub-3940256099942544/1712485313',
 };
 const IS_TESTING = true;
+/** Gerçek AdMob kimlikleri girilene kadar kapalı: uygulamada ödül reklamsız verilir. */
+export const ADS_LIVE = false;
 
 let ready: Promise<boolean> | null = null;
 
 export function nativeAds() {
   return Capacitor.isNativePlatform();
+}
+
+/** Uygulamada reklamlar kapalıyken ödül doğrudan verilir. */
+export function adsOff() {
+  return nativeAds() && !ADS_LIVE;
 }
 
 async function init() {

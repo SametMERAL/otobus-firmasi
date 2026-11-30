@@ -4,7 +4,7 @@ import { claimBonus, describeEvent, newGame, resolveEvent, resolveEventByAd, sta
 import { clock, mmss, signed, tlShort, weekday } from './game/format';
 import { audioState, isMuted, play, setMuted, unlockAudio } from './game/sfx';
 import { store, useGame } from './game/store';
-import { nativeAds, showRewarded } from './monetize';
+import { adsOff, nativeAds, showRewarded } from './monetize';
 import { BusArt, Icons, Jeton, Logo } from './ui/common';
 import { Fleet } from './ui/Fleet';
 import { Home } from './ui/Home';
@@ -136,6 +136,7 @@ function Game() {
   const ms = Date.now();
   const boosted = ms < s.boostUntil;
   const watchAd = (label: string, done: () => void) => {
+    if (adsOff()) return done();
     if (!nativeAds()) return setAd({ label, done });
     void showRewarded().then((ok) => {
       if (ok) done();
@@ -295,7 +296,7 @@ function OfflineModal() {
         >
           Kasaya al
         </button>
-        <small className="muted">Gece Seferi paketiyle 8 saatin tamamı tam verimle işlenir (mağaza sürümünde).</small>
+        <small className="muted">Gece Seferi paketiyle 8 saatin tamamı tam verimle işlenir (yakında).</small>
       </div>
     </div>
   );

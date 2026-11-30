@@ -26,7 +26,7 @@ export function Shop({ onAd }: { onAd: () => void }) {
         </span>
       </div>
       <p className="muted" style={{ margin: 0, maxWidth: '65ch' }}>
-        Bu prototipte gerçek ödeme yok; fiyatlar taslak. Jeton, otobüsü fabrikadan hemen teslim almaya yarar. Reklamlar sadece sen istediğinde çıkar.
+        Satın almalar yakında açılacak. Jeton, otobüsü fabrikadan hemen teslim almaya yarar. Reklamlar sadece sen istediğinde çıkar.
       </p>
       <div className="grid">
         <article className="panel shop-card">
@@ -48,7 +48,7 @@ export function Shop({ onAd }: { onAd: () => void }) {
             </div>
             <span className="price-tag">{j.price}</span>
             <button className="btn" disabled>
-              Mağaza sürümünde
+              Yakında
             </button>
           </article>
         ))}
@@ -62,7 +62,7 @@ export function Shop({ onAd }: { onAd: () => void }) {
               {x.text}
             </p>
             <button className="btn" disabled>
-              Mağaza sürümünde
+              Yakında
             </button>
           </article>
         ))}

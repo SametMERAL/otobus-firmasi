@@ -1,0 +1,55 @@
+name: Play Store sürümü (AAB)
+
+# Actions sekmesinden "Run workflow" ile ya da v1.0.0 gibi bir etiket gönderince çalışır.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Sürüm adı (ör. 1.0.0)'
+        required: true
+        default: '1.0.0'
+  push:
+    tags: ['v*']
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: İmza anahtarını çöz
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 gizli değişkeni yok. docs/MAGAZA.md içindeki adımları izle."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: AAB derle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ github.event.inputs.version_name || github.ref_name }}
+        run: ./gradlew bundleRelease --no-daemon
+      - name: İmzayı doğrula
+        run: jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: otobus-firmasi-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+      - run: rm -f "$RUNNER_TEMP/upload.jks"

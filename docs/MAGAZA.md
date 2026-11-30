@@ -25,10 +25,20 @@ Mağaza ürünleri (taslak fiyatlar oyundaki Mağaza ekranında):
 `reklamsiz` ₺149,99 · `gece_seferi` ₺129,99 · `hiz_30` ₺14,99 · `baslangic` ₺49,99 · `sehir_ac` ₺9,99 · `jeton_50/150/400`.
 RevenueCat API anahtarlarını verince `@revenuecat/purchases-capacitor` bağlanacak.
 
-## 4. Android yayını
-1. İmza anahtarı üret: `keytool -genkey -v -keystore otobus.jks -alias otobus -keyalg RSA -keysize 2048 -validity 10000` (dosyayı ASLA depoya koyma).
-2. Anahtarı GitHub → Settings → Secrets'a ekle; sürüm (AAB) iş akışı buna göre eklenecek.
-3. Play Console: mağaza sayfası, ekran görüntüleri (yatay), gizlilik politikası linki, içerik derecelendirmesi, **Reklam içerir** işareti.
+## 4. Android yayını (Play Store) — adım adım
+Kod tarafı hazır: `Play Store sürümü (AAB)` iş akışı imzalı paket üretir. Sayfa metinleri ve görseller `store/` klasöründe.
+
+1. **Play Console hesabı:** https://play.google.com/console → kişisel hesap, $25, kimlik doğrulaması (birkaç gün sürebilir).
+2. **İmza anahtarı:** Sana verilen `android-anahtar.txt` içindeki 4 değeri GitHub → *Settings → Secrets and variables → Actions → New repository secret* ile ekle (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Dosyayı güvenli bir yerde sakla, depoya koyma.
+3. **AAB üret:** GitHub → *Actions → Play Store sürümü (AAB) → Run workflow* (sürüm adı 1.0.0). Bitince *otobus-firmasi-aab* dosyasını indir.
+4. **Uygulamayı oluştur:** Play Console → *Uygulama oluştur* → ad "Otobüs Firması: Holding Kur", dil Türkçe, Oyun, Ücretsiz.
+5. **Play Uygulama İmzalama:** ilk yüklemede Google'ın anahtarı yönetmesini kabul et (varsayılan). Bizim anahtar sadece *yükleme* anahtarı olur; kaybolursa Play Console'dan sıfırlatılabilir.
+6. **Kapalı test (zorunlu):** 2023 sonrası açılan kişisel hesaplarda üretime çıkmadan önce **en az 12 test kullanıcısı 14 gün boyunca** kapalı testte kalmalı. *Test → Kapalı test* → AAB'yi yükle → test kullanıcılarının e-postalarını ekle (arkadaş, aile) → katılım linkini gönder.
+7. **Mağaza sayfası:** `store/play-store.md` metinlerini, `store/` görsellerini yükle; gizlilik politikası linkini gir.
+8. **Uygulama içeriği:** Veri güvenliği, reklam beyanı, içerik derecelendirmesi, hedef kitle (13+ önerilir) formlarını `store/play-store.md`'deki cevaplarla doldur.
+9. **Üretime gönder:** 14 gün dolunca *Üretim erişimi için başvur* → onaydan sonra *Üretim → Yeni sürüm*.
+
+Her yeni sürümde: iş akışını yeniden çalıştır (sürüm kodu otomatik artar), yeni AAB'yi yükle.
 
 ## 5. iOS yayını (Mac olmadan)
 1. Codemagic'e GitHub deposunu bağla, Apple Developer hesabını App Store Connect API anahtarıyla tanıt.
