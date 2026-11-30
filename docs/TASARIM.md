@@ -107,7 +107,8 @@ Her sektörün kuruluş bedeli, şube/geliştirme maliyeti ve maaşlı müdürü
 - **v0.5 (yapıldı)**: taksi filosu (ilçe durakları, 12 taksiye kadar), özel okul (kampüs, başarı, büyütme, okul servisi geliri).
 - **v0.6 (yapıldı)**: gerçek sınırlı İstanbul ilçe haritası (38 ilçe) ve 81 il haritası, yakınlaştırma ve kaydırma.
 - **v0.7 (yapıldı)**: Capacitor ile Android ve iOS projeleri (yatay kilit, ikon, açılış ekranı), PWA (ana ekrana ekle, çevrimdışı), GitHub Actions ile APK derleme ve Pages yayını, kayıt kodu ile cihaz taşıma.
-- **v0.8**: bulut kayıt ve sıralama (sunucu hesabı gerekiyor), gerçek reklam (AdMob) ve satın alma (RevenueCat).
+- **v0.8 (yapıldı)**: geç oyun: otobüs fabrikası (filoya indirim, beklemesiz teslim), yat ve marina (mevsimsel gelir), denizcilik ve ihracat (€ navlun, kur etkisi), havayolu (iç/dış hat, menzil), vakıf üniversitesi (kampüs, fakülte), parti ve yerel seçim (miting, belediye avantajları).
+- **v0.9**: gerçek reklam (AdMob) ve satın alma (RevenueCat), bulut kayıt ve sıralama.
 - **v0.3**: Capacitor ile iOS ve Android; AdMob ödüllü reklam; RevenueCat ile satın alma; bulut kayıt.
 - **v0.4**: online sıralama, canlı hat savaşı, parti ve belediye seçimi.
 

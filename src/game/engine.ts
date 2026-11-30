@@ -9,7 +9,25 @@ import {
   COUNTRIES,
   COUNTRY,
   DISTRICT,
+  AIR_SETUP,
+  AIRPORTS,
+  DESTINATIONS,
   DRIVER_NAMES,
+  ELECTION_EVERY,
+  FACTORY_COST,
+  FACTORY_LEVEL_COST,
+  FACULTIES,
+  MARINA_SETUP,
+  MARINAS,
+  PARTY_COST,
+  PLANES,
+  PORT_SETUP,
+  PORTS,
+  RIVAL_PARTIES,
+  SHIPS,
+  UNI_CAMPUS,
+  UNI_SETUP,
+  YACHTS,
   FOREIGN_CITY,
   IKRAM,
   IST_OTOGAR_COST,
@@ -39,7 +57,7 @@ import {
   TRANSFERS,
 } from './data';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** 1x hızda gerçek saniye başına oyun saati (1 oyun günü = 60 sn) */
 export const HOURS_PER_SEC = 24 / 60;
 export const DIESEL_PRICE = 52;
@@ -191,6 +209,44 @@ export interface School {
   upgrades: string[];
 }
 
+export interface Ship {
+  id: string;
+  type: string;
+  name: string;
+  /** seferdeyse: hedef, dönüş saati, ödenecek € */
+  voyage: { dest: string; endAt: number; eur: number } | null;
+}
+
+export interface Plane {
+  id: string;
+  type: string;
+  reg: string;
+  routeId: string | null;
+}
+
+export interface AirRoute {
+  id: string;
+  a: string;
+  b: string;
+  dist: number;
+  yesterday: number;
+}
+
+export interface University {
+  city: string;
+  students: number;
+  faculties: string[];
+}
+
+export interface Late {
+  factory: { open: boolean; level: number; built: number };
+  marina: { open: boolean; marinas: { id: string; yachts: Record<string, number> }[] };
+  port: { open: boolean; ports: string[]; ships: Ship[] };
+  air: { open: boolean; planes: Plane[]; routes: AirRoute[] };
+  uni: { open: boolean; name: string; campuses: University[] };
+  party: { open: boolean; name: string; color: string; support: Record<string, number>; mayors: string[]; nextElection: number; results: string[] };
+}
+
 export interface GameState {
   version: number;
   firm: string;
@@ -236,6 +292,7 @@ export interface GameState {
   club: Club | null;
   taxi: { open: boolean; stands: TaxiStand[] };
   edu: { open: boolean; schools: School[] };
+  late: Late;
   managers: Partial<Record<SectorId, string>>;
   sectorDay: Record<string, number>;
   sectorPrev: Record<string, number>;
@@ -366,7 +423,8 @@ export function officeCost(id: string) {
   return Math.round((1_000_000 + CITY[id].pop * 400_000) / 50_000) * 50_000;
 }
 
-export function officeRent(id: string) {
+export function officeRent(id: string, s?: GameState) {
+  if (s && isMayor(s, id)) return 0;
   if (DISTRICT[id]) return 2_000;
   return id === 'ist' ? 10_000 : 5_000;
 }
@@ -403,6 +461,7 @@ export function routePotential(s: GameState, r: Route) {
   if (s.mods.viral > 0) p *= 1.2;
   if (s.bank.open && s.bank.taksit) p *= 1.06;
   if (s.club && (s.club.city === r.a || s.club.city === r.b)) p *= 1.08 + 0.04 * s.club.tier;
+  if (isMayor(s, r.a) || isMayor(s, r.b)) p *= 1.1;
   return p;
 }
 
@@ -600,6 +659,7 @@ export function firmValue(s: GameState) {
   if (s.club) v += CLUB_COST * (0.6 + s.club.tier * 0.4);
   for (const st of s.taxi.stands) v += st.cars * TAXI_CAR * 0.8;
   for (const sc of s.edu.schools) v += SCHOOL_COST[DISTRICT[sc.district].tier] * 0.8;
+  v += lateValue(s);
   return Math.round(v);
 }
 
@@ -658,6 +718,7 @@ export function newGame(firm: string, color: string, logo: LogoId, startDistrict
     club: null,
     taxi: { open: false, stands: [] },
     edu: { open: false, schools: [] },
+    late: newLate(),
     managers: {},
     sectorDay: {},
     sectorPrev: {},
@@ -744,7 +805,7 @@ export function openRoute(s: GameState, a: string, b: string): ActionResult {
   if (s.routes.some((r) => r.id === id)) return fail('Bu hat zaten senin.');
   const kind = A.kind === 'ilce' ? 'ic' : 'yol';
   const dist = roadDistance(a, b);
-  const cost = licenseCost(kind, dist);
+  const cost = licenseCost(kind, dist) * (isMayor(s, a) || isMayor(s, b) ? 0.5 : 1);
   if (!canPay(s, country, cost)) return fail(country === 'tr' ? 'Ruhsat için kasada yeterli para yok.' : `Ruhsat ${COUNTRY[country].name} kasasından ödenir; yeterli ${COUNTRY[country].cur} yok.`);
   payIn(s, country, cost);
   const [x, y] = [a, b].sort();
@@ -758,11 +819,19 @@ export function busPrice(model: string, discount: boolean) {
   return Math.round(MODEL[model].price * (discount ? 0.9 : 1));
 }
 
+export function factoryDiscount(s: GameState) {
+  return s.late.factory.open ? Math.min(0.45, 0.15 + 0.075 * (s.late.factory.level - 1)) : 0;
+}
+
 export function buyBus(s: GameState, model: string, discount = false, country = 'tr'): ActionResult {
-  const price = busPrice(model, discount);
+  const price = Math.round(busPrice(model, discount) * (1 - factoryDiscount(s)));
   if (!canPay(s, country, price)) return fail(country === 'tr' ? 'Kasada yeterli para yok.' : `${COUNTRY[country].name} kasasında yeterli ${COUNTRY[country].cur} yok.`);
   payIn(s, country, price);
   const b = addBus(s, model, country);
+  if (s.late.factory.open) {
+    b.readyAt = now(s);
+    s.late.factory.built += 1;
+  }
   fx(s, 'cash');
   pushLog(s, `${MODEL[model].name} sipariş edildi (${b.plate}). Teslimat ${MODEL[model].delivery} gün.`, 'info');
   return OK;
@@ -1397,6 +1466,11 @@ export function hireManager(s: GameState, key: SectorId): ActionResult {
     kulup: !!s.club,
     taksi: s.taxi.open,
     okul: s.edu.open,
+    fabrika: s.late.factory.open,
+    marina: s.late.marina.open,
+    liman: s.late.port.open,
+    hava: s.late.air.open,
+    uni: s.late.uni.open,
   }[key];
   if (!open) return fail('Önce bu sektöre gir.');
   if (s.managers[key]) return fail('Zaten bir müdürün var.');
@@ -1634,6 +1708,355 @@ function eduDay(s: GameState) {
   }
 }
 
+// ---------- geç oyun: fabrika, marina, liman, havayolu, üniversite, parti ----------
+
+const DEST_NAME: Record<string, string> = Object.fromEntries(DESTINATIONS.map((d) => [d.id, d.name]));
+const AP: Record<string, (typeof AIRPORTS)[number]> = Object.fromEntries(AIRPORTS.map((a) => [a.id, a]));
+
+function newLate(): Late {
+  return {
+    factory: { open: false, level: 1, built: 0 },
+    marina: { open: false, marinas: [] },
+    port: { open: false, ports: [], ships: [] },
+    air: { open: false, planes: [], routes: [] },
+    uni: { open: false, name: '', campuses: [] },
+    party: { open: false, name: '', color: '#e8a33d', support: {}, mayors: [], nextElection: 0, results: [] },
+  };
+}
+
+function buyIn(s: GameState, cost: number, what: string): ActionResult | null {
+  if (s.money < cost) return fail(`${what} için kasada ${(cost - s.money).toLocaleString('tr-TR')} ₺ eksik.`);
+  spend(s, cost);
+  fx(s, 'cash');
+  return null;
+}
+
+// fabrika
+export function openFactory(s: GameState): ActionResult {
+  if (s.late.factory.open) return fail('Fabrikan zaten var.');
+  const e = buyIn(s, FACTORY_COST, 'Fabrika');
+  if (e) return e;
+  s.late.factory.open = true;
+  pushLog(s, `${s.firm} Otobüs Fabrikası Bursa'da açıldı! Otobüslerin artık %15 ucuz ve bekleme yok.`, 'good');
+  return OK;
+}
+export function factoryDaily(s: GameState) {
+  return s.late.factory.open ? Math.round(18_000_000 * s.late.factory.level * mgr(s, 'fabrika')) : 0;
+}
+export function upgradeFactory(s: GameState): ActionResult {
+  const f = s.late.factory;
+  if (!f.open) return fail('Önce fabrikayı kur.');
+  if (f.level >= 5) return fail('Fabrika en üst seviyede.');
+  const e = buyIn(s, FACTORY_LEVEL_COST(f.level), 'Yeni üretim hattı');
+  if (e) return e;
+  f.level += 1;
+  pushLog(s, `Fabrikaya ${f.level}. üretim hattı eklendi.`, 'good');
+  return OK;
+}
+
+// marina
+export function season(s: GameState) {
+  const m = Math.floor(((s.day - 1) % 360) / 30); // 0 = Ocak
+  const mul = [0.25, 0.25, 0.4, 0.6, 0.9, 1.5, 2.2, 2.3, 1.4, 0.7, 0.35, 0.25][m];
+  const names = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  return { month: names[m], mul };
+}
+export function openMarinaCo(s: GameState): ActionResult {
+  if (s.late.marina.open) return fail('Marina şirketin zaten var.');
+  const e = buyIn(s, MARINA_SETUP, 'Marina şirketi');
+  if (e) return e;
+  s.late.marina.open = true;
+  pushLog(s, `${s.firm} Yachting kuruldu. Ege ve Akdeniz'de marina aç, yatlarını kiraya ver.`, 'good');
+  return OK;
+}
+export function openMarina(s: GameState, id: string): ActionResult {
+  if (!s.late.marina.open) return fail('Önce marina şirketini kur.');
+  if (s.late.marina.marinas.some((m) => m.id === id)) return fail('Bu marina zaten senin.');
+  const m = MARINAS.find((x) => x.id === id)!;
+  const e = buyIn(s, m.cost, 'Marina');
+  if (e) return e;
+  s.late.marina.marinas.push({ id, yachts: {} });
+  pushLog(s, `${m.name} marinası açıldı.`, 'good');
+  return OK;
+}
+export function buyYacht(s: GameState, marina: string, type: string): ActionResult {
+  const mr = s.late.marina.marinas.find((m) => m.id === marina);
+  const y = YACHTS.find((x) => x.id === type)!;
+  if (!mr) return fail('Marina bulunamadı.');
+  if ((mr.yachts[type] ?? 0) >= y.cap) return fail(`Bu marinada en fazla ${y.cap} ${y.name.toLocaleLowerCase('tr-TR')} olur.`);
+  const e = buyIn(s, y.cost, y.name);
+  if (e) return e;
+  mr.yachts[type] = (mr.yachts[type] ?? 0) + 1;
+  fx(s, 'horn');
+  return OK;
+}
+export function marinaDaily(s: GameState, id: string) {
+  const mr = s.late.marina.marinas.find((m) => m.id === id);
+  if (!mr) return 0;
+  const dem = MARINAS.find((x) => x.id === id)!.demand;
+  let v = 0;
+  for (const y of YACHTS) v += (mr.yachts[y.id] ?? 0) * y.daily;
+  return Math.round(v * dem * season(s).mul * mgr(s, 'marina'));
+}
+
+// liman
+export function openPortCo(s: GameState): ActionResult {
+  if (s.late.port.open) return fail('Denizcilik şirketin zaten var.');
+  const e = buyIn(s, PORT_SETUP, 'Denizcilik şirketi');
+  if (e) return e;
+  s.late.port.open = true;
+  pushLog(s, `${s.firm} Denizcilik kuruldu. Liman al, gemi al, ihracat seferine çık. Navlun € ile ödenir.`, 'good');
+  return OK;
+}
+export function buyPort(s: GameState, id: string): ActionResult {
+  if (!s.late.port.open) return fail('Önce denizcilik şirketini kur.');
+  if (s.late.port.ports.includes(id)) return fail('Bu liman zaten senin.');
+  const p = PORTS.find((x) => x.id === id)!;
+  const e = buyIn(s, p.cost, 'Liman');
+  if (e) return e;
+  s.late.port.ports.push(id);
+  pushLog(s, `${p.name} limanında terminal senin. Her limanın navlunları %10 artırır.`, 'good');
+  return OK;
+}
+const SHIP_NAMES = ['Anadolu', 'Barbaros', 'Piri Reis', 'Mavi Yıldız', 'Kaptan Cemil', 'Ege Rüzgarı', 'Karadeniz', 'Toros', 'Akdeniz İncisi', 'Boğaziçi'];
+export function buyShip(s: GameState, type: string): ActionResult {
+  if (!s.late.port.ports.length) return fail('Gemi için önce bir liman al.');
+  const sh = SHIPS.find((x) => x.id === type)!;
+  const e = buyIn(s, sh.cost, sh.name);
+  if (e) return e;
+  const n = s.late.port.ships.length;
+  s.late.port.ships.push({ id: uid(s, 'sh'), type, name: `M/V ${SHIP_NAMES[n % SHIP_NAMES.length]}${n >= SHIP_NAMES.length ? ' ' + (Math.floor(n / SHIP_NAMES.length) + 1) : ''}`, voyage: null });
+  fx(s, 'horn');
+  return OK;
+}
+export function voyagePay(s: GameState, shipType: string, dest: string) {
+  const d = DESTINATIONS.find((x) => x.id === dest)!;
+  const cargo = SHIPS.find((x) => x.id === shipType)!.cargo;
+  return Math.round(d.eur * cargo * (1 + 0.1 * s.late.port.ports.length) * mgr(s, 'liman'));
+}
+export function sendShip(s: GameState, shipId: string, dest: string): ActionResult {
+  const sh = s.late.port.ships.find((x) => x.id === shipId);
+  const d = DESTINATIONS.find((x) => x.id === dest);
+  if (!sh || !d) return fail('Bulunamadı.');
+  if (sh.voyage) return fail('Gemi zaten seferde.');
+  const fuel = Math.round(d.days * 4_000_000 * SHIPS.find((x) => x.id === sh.type)!.cargo);
+  if (s.money < fuel) return fail('Yakıt ve liman masrafı için kasada yeterli para yok.');
+  addMoney(s, -fuel);
+  sh.voyage = { dest, endAt: now(s) + d.days * 24, eur: voyagePay(s, sh.type, dest) };
+  fx(s, 'horn');
+  pushLog(s, `${sh.name} ${d.name} yolunda. ${d.days} gün sonra ${sh.voyage.eur.toLocaleString('tr-TR')} € navlun.`, 'info');
+  return OK;
+}
+
+// havayolu
+export function airportName(id: string) {
+  return AP[id]?.name ?? id;
+}
+function airDist(a: string, b: string) {
+  const A = AP[a];
+  const B = AP[b];
+  return Math.round(haversine({ lon: A.lon, lat: A.lat } as NodeInfo, { lon: B.lon, lat: B.lat } as NodeInfo));
+}
+export function openAirline(s: GameState): ActionResult {
+  if (s.late.air.open) return fail('Havayolun zaten var.');
+  const e = buyIn(s, AIR_SETUP, 'Havayolu');
+  if (e) return e;
+  s.late.air.open = true;
+  fx(s, 'plane');
+  pushLog(s, `${s.firm} Hava Yolları kuruldu! Uçak al, hat aç. Otobüsle başlayan hikâye gökyüzünde.`, 'good');
+  return OK;
+}
+export function airRouteCost(dist: number) {
+  return Math.round((200_000_000 + dist * 120_000) / 10_000_000) * 10_000_000;
+}
+export function openAirRoute(s: GameState, a: string, b: string): ActionResult {
+  if (!s.late.air.open) return fail('Önce havayolunu kur.');
+  if (a === b) return fail('Aynı havalimanı seçildi.');
+  if (AP[a].intl && AP[b].intl) return fail('Dış hatlar Türkiye\'den kalkar.');
+  const id = [a, b].sort().join('>');
+  if (s.late.air.routes.some((r) => r.id === id)) return fail('Bu hat zaten senin.');
+  const dist = airDist(a, b);
+  const e = buyIn(s, airRouteCost(dist), 'Hat izni ve slot');
+  if (e) return e;
+  s.late.air.routes.push({ id, a, b, dist, yesterday: 0 });
+  pushLog(s, `${AP[a].name} ✈ ${AP[b].name} hattı açıldı (${dist} km).`, 'good');
+  return OK;
+}
+export function buyPlane(s: GameState, type: string): ActionResult {
+  if (!s.late.air.open) return fail('Önce havayolunu kur.');
+  const p = PLANES.find((x) => x.id === type)!;
+  const e = buyIn(s, p.cost, p.name);
+  if (e) return e;
+  const initials = s.firm.toLocaleUpperCase('tr-TR').replace(/[^A-ZÇĞİÖŞÜ]/g, '').slice(0, 3).padEnd(3, 'X');
+  s.late.air.planes.push({ id: uid(s, 'pl'), type, reg: `TC-${initials}${s.late.air.planes.length + 1}`, routeId: null });
+  fx(s, 'plane');
+  return OK;
+}
+export function assignPlane(s: GameState, planeId: string, routeId: string | null): ActionResult {
+  const p = s.late.air.planes.find((x) => x.id === planeId);
+  if (!p) return fail('Uçak bulunamadı.');
+  if (routeId) {
+    const r = s.late.air.routes.find((x) => x.id === routeId)!;
+    const m = PLANES.find((x) => x.id === p.type)!;
+    if (r.dist > m.range) return fail(`${m.name} menzili ${m.range} km; bu hat ${r.dist} km.`);
+  }
+  p.routeId = routeId;
+  if (routeId) fx(s, 'plane');
+  return OK;
+}
+export function planeDaily(s: GameState, p: Plane) {
+  if (!p.routeId) return 0;
+  const r = s.late.air.routes.find((x) => x.id === p.routeId);
+  if (!r) return 0;
+  const m = PLANES.find((x) => x.id === p.type)!;
+  const flights = Math.max(1, Math.floor(16 / (r.dist / m.speed + 1.2)));
+  const others = s.late.air.planes.filter((x) => x.routeId === r.id).length;
+  const demand = (Math.sqrt(AP[r.a].pop * AP[r.b].pop) * 900 + 400) / others;
+  const occ = Math.min(0.95, demand / (flights * m.seats));
+  const fare = (AP[r.a].intl || AP[r.b].intl ? 8_000 : 5_000) + r.dist * 15;
+  const cost = flights * (r.dist * m.seats * 1.1 + 180_000);
+  return Math.round((flights * m.seats * occ * fare - cost) * mgr(s, 'hava'));
+}
+
+// üniversite
+export function openUni(s: GameState, name: string): ActionResult {
+  if (s.late.uni.open) return fail('Üniversiten zaten var.');
+  const e = buyIn(s, UNI_SETUP, 'Vakıf üniversitesi');
+  if (e) return e;
+  s.late.uni.open = true;
+  s.late.uni.name = name.trim() || `${s.firm.split(/\s+/)[0]} Üniversitesi`;
+  pushLog(s, `${s.late.uni.name} YÖK onayını aldı! Şehirlere kampüs aç.`, 'good');
+  return OK;
+}
+export function openCampus(s: GameState, city: string): ActionResult {
+  if (!s.late.uni.open) return fail('Önce üniversiteyi kur.');
+  if (!s.offices.includes(city) || !CITY[city]) return fail('Kampüs, yazıhanen olan bir şehre açılır.');
+  if (s.late.uni.campuses.some((c) => c.city === city)) return fail('Bu şehirde kampüsün var.');
+  const e = buyIn(s, UNI_CAMPUS, 'Kampüs');
+  if (e) return e;
+  s.late.uni.campuses.push({ city, students: 0, faculties: ['iktisat'] });
+  pushLog(s, `${nodeName(city)} kampüsü açıldı, İktisat Fakültesi ilk öğrencilerini bekliyor.`, 'good');
+  return OK;
+}
+export function addFaculty(s: GameState, city: string, fac: string): ActionResult {
+  const c = s.late.uni.campuses.find((x) => x.city === city);
+  const f = FACULTIES.find((x) => x.id === fac);
+  if (!c || !f) return fail('Bulunamadı.');
+  if (c.faculties.includes(fac)) return fail('Bu fakülte zaten var.');
+  const e = buyIn(s, f.cost, f.name + ' Fakültesi');
+  if (e) return e;
+  c.faculties.push(fac);
+  return OK;
+}
+export function campusCap(c: University) {
+  return c.faculties.reduce((n, f) => n + FACULTIES.find((x) => x.id === f)!.cap, 0);
+}
+export function campusDaily(s: GameState, c: University) {
+  const feeMul = c.faculties.includes('tip') ? 1.15 : 1;
+  return Math.round(((c.students * 700_000 * feeMul) / 360) * mgr(s, 'uni'));
+}
+
+// parti ve seçim
+export function foundParty(s: GameState, name: string, color: string): ActionResult {
+  if (s.late.party.open) return fail('Partin zaten kurulu.');
+  const e = buyIn(s, PARTY_COST, 'Parti kuruluşu');
+  if (e) return e;
+  const P = s.late.party;
+  P.open = true;
+  P.name = name.trim() || `${s.firm.split(/\s+/)[0]} Kalkınma Partisi`;
+  P.color = color;
+  P.nextElection = s.day + ELECTION_EVERY;
+  for (const o of s.offices) if (!DISTRICT[o] && node(o).country === 'tr') P.support[o] = 5 + Math.round(s.reputation / 10);
+  pushLog(s, `${P.name} kuruldu! Mitinglerle destek topla; ${ELECTION_EVERY} gün sonra yerel seçim var.`, 'good');
+  return OK;
+}
+export function rallyCost(city: string) {
+  return Math.round((60_000_000 + node(city).popM * 40_000_000) / 10_000_000) * 10_000_000;
+}
+export function rally(s: GameState, city: string): ActionResult {
+  const P = s.late.party;
+  if (!P.open) return fail('Önce partini kur.');
+  if (!s.offices.includes(city) || DISTRICT[city] || node(city).country !== 'tr') return fail('Miting, yazıhanen olan bir şehirde yapılır.');
+  const buses = s.buses.filter((b) => b.delivered && b.country === 'tr').length;
+  const e = buyIn(s, rallyCost(city), 'Miting');
+  if (e) return e;
+  const gain = 7 + Math.random() * 5 + Math.min(5, buses / 20) + s.reputation / 30;
+  P.support[city] = Math.min(65, (P.support[city] ?? 0) + gain);
+  fx(s, 'whistle');
+  pushLog(s, `${nodeName(city)} mitingi: meydan doldu! ${Math.min(buses, 40)} otobüsün konvoyla geldi. Destek %${Math.round(P.support[city])}.`, 'good');
+  return OK;
+}
+export function isMayor(s: GameState, id: string) {
+  const m = s.late?.party.mayors ?? [];
+  if (!m.length) return false;
+  if (DISTRICT[id]) return m.includes('ist');
+  return m.includes(id);
+}
+function election(s: GameState) {
+  const P = s.late.party;
+  const won: string[] = [];
+  const lost: string[] = [];
+  for (const [city, sup] of Object.entries(P.support)) {
+    const rival = 30 + Math.random() * 14;
+    if (sup >= rival) {
+      if (!P.mayors.includes(city)) P.mayors.push(city);
+      won.push(nodeName(city));
+    } else {
+      P.mayors = P.mayors.filter((x) => x !== city);
+      lost.push(`${nodeName(city)} (${pick(RIVAL_PARTIES)})`);
+    }
+  }
+  P.results.unshift(`G${s.day}: kazanılan ${won.length ? won.join(', ') : '—'} · kaybedilen ${lost.length ? lost.join(', ') : '—'}`);
+  if (P.results.length > 5) P.results.length = 5;
+  fx(s, won.length ? 'cash' : 'bad');
+  pushLog(s, won.length ? `SEÇİM ZAFERİ! ${P.name} ${won.join(', ')} belediyesini kazandı.` : `Seçim sonuçları: ${P.name} bu sefer belediye kazanamadı.`, won.length ? 'good' : 'bad');
+  P.nextElection = s.day + ELECTION_EVERY;
+}
+export function mayorDaily(s: GameState, city: string) {
+  return Math.round(node(city).popM * 6_000_000);
+}
+
+function lateDay(s: GameState) {
+  const L = s.late;
+  if (L.factory.open) sectorIncome(s, 'fabrika', factoryDaily(s));
+  for (const m of L.marina.marinas) sectorIncome(s, 'marina', marinaDaily(s, m.id));
+  for (const r of L.air.routes) r.yesterday = 0;
+  for (const p of L.air.planes) {
+    const v = planeDaily(s, p);
+    if (!v) continue;
+    sectorIncome(s, 'hava', v);
+    const r = L.air.routes.find((x) => x.id === p.routeId);
+    if (r) r.yesterday += v;
+  }
+  for (const c of L.uni.campuses) {
+    const cap = campusCap(c);
+    c.students = Math.min(cap, Math.round(c.students + cap * 0.04 + node(c.city).popM * 30));
+    sectorIncome(s, 'uni', campusDaily(s, c));
+  }
+  const P = L.party;
+  if (P.open) {
+    for (const k of Object.keys(P.support)) P.support[k] = Math.max(2, P.support[k] - 0.15);
+    for (const o of s.offices) if (!DISTRICT[o] && node(o).country === 'tr' && P.support[o] === undefined) P.support[o] = 3;
+    for (const c of P.mayors) sectorIncome(s, 'parti', mayorDaily(s, c));
+    if (s.day >= P.nextElection) election(s);
+  }
+}
+
+function lateValue(s: GameState) {
+  const L = s.late;
+  let v = 0;
+  if (L.factory.open) v += FACTORY_COST * 0.7 + (L.factory.level - 1) * 400_000_000;
+  for (const m of L.marina.marinas) {
+    v += MARINAS.find((x) => x.id === m.id)!.cost * 0.7;
+    for (const y of YACHTS) v += (m.yachts[y.id] ?? 0) * y.cost * 0.75;
+  }
+  for (const p of L.port.ports) v += PORTS.find((x) => x.id === p)!.cost * 0.8;
+  for (const sh of L.port.ships) v += SHIPS.find((x) => x.id === sh.type)!.cost * 0.75;
+  for (const p of L.air.planes) v += PLANES.find((x) => x.id === p.type)!.cost * 0.75;
+  v += L.uni.campuses.length * UNI_CAMPUS * 0.8;
+  return v;
+}
+
 // ---------- reklam ve hız ----------
 
 export function lastNet(s: GameState) {
@@ -1683,6 +2106,11 @@ export const GOALS: Goal[] = [
   { id: 'station', title: 'Akaryakıt istasyonu aç', reward: 2_000_000, done: (s) => s.stations.length > 0 },
   { id: 'taxi', title: 'İlk taksi durağını aç', reward: 3_000_000, done: (s) => s.taxi.stands.length > 0 },
   { id: 'school', title: 'İlk kampüsünü aç', reward: 8_000_000, jeton: 10, done: (s) => s.edu.schools.length > 0 },
+  { id: 'factory', title: 'Otobüs fabrikası kur', reward: 100_000_000, jeton: 20, done: (s) => s.late.factory.open },
+  { id: 'yacht', title: 'İlk yatını denize indir', reward: 150_000_000, done: (s) => s.late.marina.marinas.some((m) => Object.values(m.yachts).some((n) => n > 0)) },
+  { id: 'ship', title: 'İlk ihracat seferini tamamla', reward: 400_000_000, done: (s) => (s.sectorTotal.liman ?? 0) > 0 },
+  { id: 'air', title: 'İlk uçağın havalansın', reward: 1_000_000_000, jeton: 30, done: (s) => s.late.air.planes.some((p) => p.routeId) },
+  { id: 'mayor', title: 'Bir belediye başkanlığı kazan', reward: 2_000_000_000, jeton: 50, done: (s) => s.late.party.mayors.length > 0 },
   { id: 'fleet15', title: 'Filonu 15 otobüse çıkar', reward: 5_000_000, jeton: 10, done: (s) => s.buses.length >= 15 },
   { id: 'kargo', title: 'Kargo şirketini kur', reward: 4_000_000, done: (s) => s.kargo },
   { id: 'club', title: 'Futbol kulübü satın al', reward: 15_000_000, done: (s) => !!s.club },
@@ -1743,6 +2171,16 @@ export function advance(s: GameState, hours: number, efficiency = 1, summary?: T
         s.charters = s.charters.filter((x) => x.id !== ch.id);
         fx(s, 'cash');
         pushLog(s, `${ch.client} işi bitti, tahsilat: +${pay.toLocaleString('tr-TR')} ₺`, 'good');
+      }
+    }
+    // gemiler
+    for (const sh of s.late.port.ships) {
+      if (sh.voyage && t >= sh.voyage.endAt) {
+        const pay = Math.round(sh.voyage.eur * liveRate(s, 'de') * efficiency);
+        sectorIncome(s, 'liman', pay);
+        pushLog(s, `${sh.name} ${DEST_NAME[sh.voyage.dest]} seferini tamamladı: +${sh.voyage.eur.toLocaleString('tr-TR')} € (${pay.toLocaleString('tr-TR')} ₺)`, 'good');
+        fx(s, 'horn');
+        sh.voyage = null;
       }
     }
     // teklifler
@@ -1832,13 +2270,14 @@ function endOfDay(s: GameState, sum?: TickSummary) {
   // maaşlar ve sabit giderler
   for (const d of s.drivers) addMoney(s, -d.salary);
   for (const b of s.buses) if (b.routeId && MODEL[b.model].cat === 'yol') addMoney(s, -MUAVIN_PER_COACH, { country: b.country });
-  for (const o of s.offices) addMoney(s, -officeRent(o), { country: node(o).country });
+  for (const o of s.offices) addMoney(s, -officeRent(o, s), { country: node(o).country });
   for (const st of s.stations) sectorIncome(s, 'istasyon', stationDaily(s, st));
   if (s.kargo) for (const c of s.kargoBranches) sectorIncome(s, 'kargo', kargoBranchDaily(s, c));
   if (s.bank.open) for (const c of s.bank.branches) sectorIncome(s, 'banka', bankBranchDaily(s, c));
   for (const r of s.routes) if (r.tesis) addMoney(s, r.rivals.length * 4 * 32 * 45, r);
   for (const st of s.taxi.stands) sectorIncome(s, 'taksi', st.cars * taxiCarDaily(s, st.district));
   eduDay(s);
+  lateDay(s);
   for (const k of Object.keys(s.managers) as SectorId[]) sectorIncome(s, k, -MANAGER[k].salary);
   if (s.club) {
     sectorIncome(s, 'kulup', -clubDailyCost(s.club));
@@ -1940,6 +2379,10 @@ export function deserialize(raw: string | null): GameState | null {
       s.taxi = { open: false, stands: [] };
       s.edu = { open: false, schools: [] };
       s.version = 5;
+    }
+    if (s.version === 5) {
+      s.late = newLate();
+      s.version = 6;
     }
     if (s.version !== SAVE_VERSION) return null;
     s.fx = [];

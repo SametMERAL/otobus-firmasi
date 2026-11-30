@@ -3,12 +3,10 @@ import {
   BANK_BRANCH,
   BANK_LICENSE,
   CLUB_COST,
-  FUTURE_SECTORS,
   KARGO_BRANCH,
   KARGO_SETUP,
   LEAGUES,
   MANAGER,
-  PARTY_COST,
   SCHOOL_COST,
   SCHOOL_FEE,
   SCHOOL_SETUP,
@@ -61,8 +59,9 @@ import {
 } from '../game/engine';
 import { signed, tlShort } from '../game/format';
 import { store, useGame } from '../game/store';
+import { lateCards, LateId, LateSheet } from './Late';
 
-type Sheet = 'istasyon' | 'kargo' | 'banka' | 'kulup' | 'taksi' | 'okul' | null;
+type Sheet = 'istasyon' | 'kargo' | 'banka' | 'kulup' | 'taksi' | 'okul' | LateId | null;
 
 export function Sectors() {
   const g = useGame();
@@ -70,7 +69,7 @@ export function Sectors() {
   const [open, setOpen] = useState<Sheet>(null);
   const prev = (k: string) => s.sectorPrev[k] ?? 0;
 
-  const cards: { id: Exclude<Sheet, null>; title: string; status: string; line: string; cost: number; active: boolean }[] = [
+  const baseCards: { id: Exclude<Sheet, null>; title: string; status: string; line: string; cost: number; active: boolean }[] = [
     {
       id: 'istasyon',
       title: 'Akaryakıt istasyonları',
@@ -124,6 +123,7 @@ export function Sectors() {
       cost: SCHOOL_SETUP,
     },
   ];
+  const cards = [...baseCards, ...lateCards(s)];
 
   return (
     <div className="stack">
@@ -155,30 +155,6 @@ export function Sectors() {
             <small className="muted">Şehirlerarası hatlarda, Hatlar ekranından kurulur · {tlShort(TESIS_COST)}</small>
           </span>
         </div>
-        {FUTURE_SECTORS.map((f) => (
-          <div className="panel sector-card locked" key={f.title}>
-            <SectorIcon id="parti" />
-            <span className="sector-body">
-              <span className="spread">
-                <b>{f.title}</b>
-                <span className="tag">Yakında</span>
-              </span>
-              <small className="muted">{f.text}</small>
-              <span className="cost">Kuruluş · {tlShort(f.cost)}</span>
-            </span>
-          </div>
-        ))}
-        <div className="panel sector-card locked">
-          <SectorIcon id="parti" />
-          <span className="sector-body">
-            <span className="spread">
-              <b>Parti kur, belediyeye aday ol</b>
-              <span className="tag">Yakında</span>
-            </span>
-            <small className="muted">Hayali partini kur, mitinge otobüslerinle git, belediyeyi kazan, terminal ihaleleri senin olsun.</small>
-            <span className="cost">Kuruluş · {tlShort(PARTY_COST)}</span>
-          </span>
-        </div>
       </div>
 
       {open && (
@@ -189,13 +165,14 @@ export function Sectors() {
           {open === 'kulup' && <ClubSheet />}
           {open === 'taksi' && <TaxiSheet />}
           {open === 'okul' && <SchoolSheet />}
+          {['fabrika', 'marina', 'liman', 'hava', 'uni', 'parti'].includes(open) && <LateSheet id={open as LateId} />}
         </SheetFrame>
       )}
     </div>
   );
 }
 
-function SheetFrame({ title, sector, children, onClose }: { title: string; sector: SectorId; children: ReactNode; onClose: () => void }) {
+function SheetFrame({ title, sector, children, onClose }: { title: string; sector: SectorId | 'parti'; children: ReactNode; onClose: () => void }) {
   const s = useGame().state!;
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
@@ -216,7 +193,7 @@ function SheetFrame({ title, sector, children, onClose }: { title: string; secto
           </div>
         </div>
         <div className="sheet-body">{children}</div>
-        <ManagerRow sector={sector} />
+        {sector !== 'parti' && <ManagerRow sector={sector} />}
       </div>
     </div>
   );
@@ -690,6 +667,11 @@ const ICON_COLORS: Record<string, string> = {
   parti: '#8e98b3',
   taksi: '#f6c90e',
   okul: '#8ab4ff',
+  fabrika: '#ff8f5a',
+  marina: '#4fd1e8',
+  liman: '#5aa0ff',
+  hava: '#c0d4ff',
+  uni: '#b388ff',
 };
 
 function SectorIcon({ id }: { id: string }) {
@@ -706,6 +688,11 @@ function SectorIcon({ id }: { id: string }) {
     ),
     tesis: <path d="M4 20V10l8-6 8 6v10M9 20v-5h6v5M8 11h2M14 11h2" />,
     parti: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+    fabrika: <path d="M3 21V10l5 3V10l5 3V6h4l1 15H3zM7 17h2M12 17h2" />,
+    marina: <path d="M12 3v13M12 3l6 9h-6M4 16h16l-2 4H6l-2-4z" />,
+    liman: <path d="M3 17h18l-2 4H5l-2-4zM6 17V9h12v8M9 9V5h6v4" />,
+    hava: <path d="M21 15.5 13 11V5a1.5 1.5 0 0 0-3 0v6l-8 4.5V17l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-4.5l8 2.5z" />,
+    uni: <path d="M3 10l9-6 9 6M5 10v9M9.5 10v9M14.5 10v9M19 10v9M3 21h18" />,
     taksi: <path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2M9 4h6M7.5 13h.01M16.5 13h.01" />,
     okul: <path d="M2 9l10-5 10 5-10 5L2 9zm4 2v5c2 2 10 2 12 0v-5M22 9v6" />,
   };

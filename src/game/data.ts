@@ -320,6 +320,11 @@ export const MANAGER = {
   kulup: { title: 'Sportif direktör', salary: 40_000 },
   taksi: { title: 'Taksi filo şefi', salary: 25_000 },
   okul: { title: 'Eğitim koordinatörü', salary: 30_000 },
+  fabrika: { title: 'Fabrika müdürü', salary: 400_000 },
+  marina: { title: 'Marina müdürü', salary: 300_000 },
+  liman: { title: 'Liman işletme müdürü', salary: 800_000 },
+  hava: { title: 'Havayolu genel müdürü', salary: 1_500_000 },
+  uni: { title: 'Rektör', salary: 600_000 },
 } as const;
 export type SectorId = keyof typeof MANAGER;
 
@@ -450,13 +455,6 @@ export const STOCKS = [
   { id: 'MRBNK', name: 'Marmara Bank', price: 31, vol: 0.022 },
 ];
 
-export const FUTURE_SECTORS = [
-  { title: 'Otomobil fabrikası', cost: 1_500_000_000, text: 'Kendi otobüsünü kendin üret, filoya maliyetine al.' },
-  { title: 'Üniversite', cost: 2_000_000_000, text: 'Kampüs aç, öğrenci ringleri senin hatların olsun.' },
-  { title: 'Liman ve deniz ihracatı', cost: 8_000_000_000, text: 'Konteyner gemisi, Ro-Ro ve ihracat hatları.' },
-  { title: 'Havayolu', cost: 15_000_000_000, text: 'Otobüsle başlayan hikâye gökyüzünde devam eder.' },
-  { title: 'Yat ve marina', cost: 3_000_000_000, text: 'Bodrum, Göcek, Kaş: lüks yat kiralama.' },
-];
 
 // ---------- ülkeler ----------
 
@@ -584,3 +582,86 @@ export const SCHOOL_UPGRADES = [
   { id: 'kutup', name: 'Kütüphane', cost: 4_000_000, success: 3 },
   { id: 'robot', name: 'Robotik atölyesi', cost: 12_000_000, success: 6 },
 ];
+
+// ---------- geç oyun ----------
+
+export const FACTORY_COST = 1_500_000_000;
+export const FACTORY_LEVEL_COST = (lvl: number) => 600_000_000 * lvl;
+
+export const MARINA_SETUP = 1_000_000_000;
+export const MARINAS = [
+  { id: 'bodrum', name: 'Bodrum', cost: 600_000_000, demand: 1.3 },
+  { id: 'gocek', name: 'Göcek', cost: 450_000_000, demand: 1.1 },
+  { id: 'marmaris', name: 'Marmaris', cost: 400_000_000, demand: 1 },
+  { id: 'cesme', name: 'Çeşme', cost: 500_000_000, demand: 1.15 },
+  { id: 'kas', name: 'Kaş', cost: 300_000_000, demand: 0.85 },
+  { id: 'fethiye', name: 'Fethiye', cost: 350_000_000, demand: 0.95 },
+];
+export const YACHTS = [
+  { id: 'gulet', name: 'Ahşap gulet', cost: 60_000_000, daily: 3_500_000, cap: 12 },
+  { id: 'motor', name: 'Motoryat', cost: 220_000_000, daily: 13_000_000, cap: 10 },
+  { id: 'mega', name: 'Mega yat', cost: 900_000_000, daily: 52_000_000, cap: 4 },
+];
+
+export const PORT_SETUP = 3_000_000_000;
+export const PORTS = [
+  { id: 'ambarli', name: 'Ambarlı (İstanbul)', cost: 2_500_000_000 },
+  { id: 'mersin', name: 'Mersin', cost: 2_000_000_000 },
+  { id: 'izmir', name: 'Alsancak (İzmir)', cost: 1_600_000_000 },
+  { id: 'samsun', name: 'Samsun', cost: 1_000_000_000 },
+];
+export const SHIPS = [
+  { id: 'roro', name: 'Ro-Ro gemisi', cost: 1_200_000_000, cargo: 1 },
+  { id: 'konteyner', name: 'Konteyner gemisi', cost: 3_000_000_000, cargo: 2.8 },
+  { id: 'tanker', name: 'Tanker', cost: 5_000_000_000, cargo: 5 },
+];
+/** ihracat hedefleri: sefer günü ve konteyner başı € ücret */
+export const DESTINATIONS = [
+  { id: 'hayfa', name: 'Hayfa', days: 3, eur: 900_000 },
+  { id: 'iskenderiye', name: 'İskenderiye', days: 4, eur: 1_150_000 },
+  { id: 'pire', name: 'Pire', days: 3, eur: 950_000 },
+  { id: 'koper', name: 'Koper', days: 6, eur: 1_700_000 },
+  { id: 'rotterdam', name: 'Rotterdam', days: 11, eur: 3_300_000 },
+  { id: 'hamburg', name: 'Hamburg', days: 12, eur: 3_600_000 },
+  { id: 'sangay', name: 'Şanghay (Süveyş)', days: 24, eur: 8_000_000 },
+];
+
+export const AIR_SETUP = 6_000_000_000;
+export const PLANES = [
+  { id: 'turbo', name: 'Turboprop 72', cost: 450_000_000, seats: 72, speed: 500, range: 1500 },
+  { id: 'dar', name: 'Dar gövde 186', cost: 1_300_000_000, seats: 186, speed: 820, range: 5500 },
+  { id: 'genis', name: 'Geniş gövde 330', cost: 3_800_000_000, seats: 330, speed: 900, range: 12000 },
+];
+/** havalimanı olan şehirler (yurt içi + dış hatlar) */
+export const AIRPORTS = [
+  { id: 'ist', name: 'İstanbul', lon: 28.75, lat: 41.26, pop: 15.7 },
+  { id: 'ank', name: 'Ankara', lon: 32.99, lat: 40.13, pop: 5.8 },
+  { id: 'izm', name: 'İzmir', lon: 27.16, lat: 38.29, pop: 4.5 },
+  { id: 'ant', name: 'Antalya', lon: 30.8, lat: 36.9, pop: 2.7 },
+  { id: 'ada', name: 'Adana', lon: 35.29, lat: 36.98, pop: 2.3 },
+  { id: 'tra', name: 'Trabzon', lon: 39.79, lat: 40.99, pop: 0.8 },
+  { id: 'diy', name: 'Diyarbakır', lon: 40.2, lat: 37.89, pop: 1.8 },
+  { id: 'van', name: 'Van', lon: 43.33, lat: 38.47, pop: 1.1 },
+  { id: 'mug', name: 'Bodrum', lon: 27.66, lat: 37.25, pop: 1.0 },
+  { id: 'erz', name: 'Erzurum', lon: 41.17, lat: 39.96, pop: 0.75 },
+  { id: 'x-ber', name: 'Berlin', lon: 13.5, lat: 52.36, pop: 3.7, intl: true },
+  { id: 'x-col', name: 'Köln', lon: 7.14, lat: 50.87, pop: 1.1, intl: true },
+  { id: 'x-lon', name: 'Londra', lon: -0.45, lat: 51.47, pop: 9, intl: true },
+  { id: 'x-dxb', name: 'Dubai', lon: 55.36, lat: 25.25, pop: 3.5, intl: true },
+  { id: 'x-bak', name: 'Bakü', lon: 50.05, lat: 40.47, pop: 2.3, intl: true },
+  { id: 'x-nyc', name: 'New York', lon: -73.78, lat: 40.64, pop: 8.3, intl: true },
+];
+
+export const UNI_SETUP = 1_000_000_000;
+export const UNI_CAMPUS = 300_000_000;
+export const FACULTIES = [
+  { id: 'muh', name: 'Mühendislik', cost: 150_000_000, cap: 4000 },
+  { id: 'tip', name: 'Tıp', cost: 400_000_000, cap: 2500, fee: 1.6 },
+  { id: 'hukuk', name: 'Hukuk', cost: 120_000_000, cap: 3000 },
+  { id: 'iktisat', name: 'İktisat', cost: 90_000_000, cap: 3500 },
+  { id: 'turizm', name: 'Turizm ve Ulaştırma', cost: 70_000_000, cap: 3000 },
+];
+
+export const PARTY_COLORS = ['#e8a33d', '#3da5e8', '#9b5de5', '#2ec4b6', '#f15bb5'];
+export const RIVAL_PARTIES = ['Yeni Yol Partisi', 'Bereket Hareketi', 'Halkın Sesi', 'Yarın Birliği'];
+export const ELECTION_EVERY = 30;

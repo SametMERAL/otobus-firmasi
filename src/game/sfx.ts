@@ -124,6 +124,31 @@ const SOUNDS: Record<string, { gap: number; play: (t: number) => void }> = {
       tone(392, t + 0.85, 0.3, 'sawtooth', 0.05);
     },
   },
+  // jet geçişi: yükselip alçalan uğultu
+  plane: {
+    gap: 1500,
+    play: (t) => {
+      if (!ctx) return;
+      const len = Math.floor(ctx.sampleRate * 2.2);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(300, t);
+      f.frequency.linearRampToValueAtTime(1400, t + 1.1);
+      f.frequency.linearRampToValueAtTime(250, t + 2.2);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 1.0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start(t);
+      tone(220, t + 0.2, 1.8, 'sawtooth', 0.015, 160);
+    },
+  },
   // hakem düdüğü
   whistle: {
     gap: 500,
