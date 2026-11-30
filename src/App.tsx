@@ -4,6 +4,7 @@ import { claimBonus, describeEvent, newGame, resolveEvent, resolveEventByAd, sta
 import { clock, mmss, signed, tlShort, weekday } from './game/format';
 import { audioState, isMuted, play, setMuted, unlockAudio } from './game/sfx';
 import { store, useGame } from './game/store';
+import { nativeAds, showRewarded } from './monetize';
 import { BusArt, Icons, Jeton, Logo } from './ui/common';
 import { Fleet } from './ui/Fleet';
 import { Home } from './ui/Home';
@@ -134,7 +135,13 @@ function Game() {
   const [muted, setMutedState] = useState(isMuted());
   const ms = Date.now();
   const boosted = ms < s.boostUntil;
-  const watchAd = (label: string, done: () => void) => setAd({ label, done });
+  const watchAd = (label: string, done: () => void) => {
+    if (!nativeAds()) return setAd({ label, done });
+    void showRewarded().then((ok) => {
+      if (ok) done();
+      else store.showToast('Reklam şu an yüklenemedi, biraz sonra tekrar dene.', 'bad');
+    });
+  };
   const boost = () => watchAd('10 dakika 2x hız', () => store.act((st) => startBoost(st, Date.now(), 10), '2x hız açıldı'));
   const bonus = () => watchAd('Patron bonusu', () => store.act((st) => claimBonus(st, Date.now())));
   const go = (t: string) => {
@@ -418,7 +425,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           Ayarlar
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Oyun bu cihazda kaydedilir. Sürüm 0.7.
+          Oyun bu cihazda kaydedilir. Sürüm 0.9.
         </p>
         <div className="upgrade">
           <span>
@@ -440,6 +447,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <SaveTransfer />
+        <a className="muted" style={{ fontSize: 13 }} href="https://sametmeral.github.io/otobus-firmasi/gizlilik.html" target="_blank" rel="noreferrer">
+          Gizlilik politikası
+        </a>
         {!confirm ? (
           <button className="btn danger" onClick={() => setConfirm(true)}>
             Oyuna yeniden başla
