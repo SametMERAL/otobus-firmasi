@@ -1,8 +1,8 @@
 name: Web sürümü (GitHub Pages)
 
+# Depo gizliyken Pages çalışmaz (ücretsiz hesap). Depo herkese açık
+# yapılırsa Actions sekmesinden elle başlatılabilir.
 on:
-  push:
-    branches: [main, claude/otobus-firmasi]
   workflow_dispatch:
 
 permissions:
